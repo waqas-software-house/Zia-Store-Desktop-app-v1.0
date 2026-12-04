@@ -1,4 +1,4 @@
-<div align="center"><img src="assets/github-banner.png" alt="ZIA STORE MALAKAND — POS & ERP" width="100%" />ZIA STORE MALAKAND
+<div align="center"><img src="/github-banner.png" alt="ZIA STORE MALAKAND — POS & ERP" width="100%" />ZIA STORE MALAKAND
 Enterprise Retail & Wholesale POS · ERP · Business Automation
 
 
