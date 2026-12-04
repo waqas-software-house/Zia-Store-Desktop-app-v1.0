@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dist-electron/
+release/
+.user_data/
+userdata/
+backups/
+data/backups/
+data/files/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+window-state.json
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,211 @@
+import React, { useState } from 'react';
+import { X, Plus, Package, Loader2 } from 'lucide-react';
+import { toMinor } from '../../../../shared/money';
+import { useToast } from '../../../shared/ui/Toast';
+import { ImageUploader } from '../../../shared/ui/ImageUploader';
+import { appApi } from '../../../shared/api';
+import type { Category } from '../../../../shared/types';
+
+interface AddProductModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  categories: Category[];
+  onProductAdded: () => void;
+}
+
+export const AddProductModal: React.FC<AddProductModalProps> = ({
+  isOpen,
+  onClose,
+  categories,
+  onProductAdded,
+}) => {
+  const { showToast } = useToast();
+  const [name, setName] = useState('');
+  const [barcode, setBarcode] = useState('');
+  const [categoryId, setCategoryId] = useState<number>(categories[0]?.id || 5);
+  const [rateStr, setRateStr] = useState('');
+  const [wholesalePriceStr, setWholesalePriceStr] = useState('');
+  const [costStr, setCostStr] = useState('');
+  const [stockStr, setStockStr] = useState('20');
+  const [imagePath, setImagePath] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      showToast('Product name is required', 'error');
+      return;
+    }
+    if (!rateStr || Number(rateStr) <= 0) {
+      showToast('Sale price must be greater than 0', 'error');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const payload = {
+        name: name.trim(),
+        barcode: barcode.trim() || undefined,
+        categoryId: Number(categoryId),
+        salePriceMinor: toMinor(rateStr || 0),
+        wholesalePriceMinor: wholesalePriceStr ? toMinor(wholesalePriceStr) : undefined,
+        costMinor: toMinor(costStr || 0),
+        currentStock: Number(stockStr) || 0,
+        imagePath: imagePath || undefined,
+        thumbPath: imagePath || undefined,
+        sku: `SKU-${Date.now().toString().slice(-6)}`,
+      };
+
+      const res = await appApi.products.create(payload);
+      if (res.ok) {
+        showToast(`✅ Product "${name}" created successfully!`, 'success');
+        onProductAdded();
+        onClose();
+      } else {
+        showToast(res.error || 'Failed to create product', 'error');
+      }
+    } catch (err: any) {
+      showToast(err.message || 'Error creating product', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+        <div className="bg-[#0f766e] px-6 py-4 text-white flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Package className="w-5 h-5" />
+            <h3 className="text-lg font-bold">Quick Add Product</h3>
+          </div>
+          <button onClick={onClose} className="p-1 hover:bg-white/20 rounded-full transition">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+          {/* Image Uploader */}
+          <div>
+            <label className="text-xs font-bold text-slate-700 block mb-1">Product Photo</label>
+            <ImageUploader
+              value={imagePath || undefined}
+              onChange={(savedPath) => setImagePath(savedPath)}
+              size="md"
+              productSlug={barcode || name || 'product'}
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">Product Name *</label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Super Basmati Rice 5kg"
+              className="w-full border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white bg-white dark:bg-slate-800 rounded-lg px-3 py-2 text-sm font-bold focus:ring-2 focus:ring-teal-500 focus:outline-none placeholder:text-slate-400"
+              autoFocus
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">Barcode / Code</label>
+              <input
+                type="text"
+                value={barcode}
+                onChange={(e) => setBarcode(e.target.value)}
+                placeholder="e.g. 0604"
+                className="w-full border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white bg-white dark:bg-slate-800 rounded-lg px-3 py-2 text-sm font-mono font-bold focus:ring-2 focus:ring-teal-500 focus:outline-none placeholder:text-slate-400"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">Category</label>
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(Number(e.target.value))}
+                className="w-full border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white bg-white dark:bg-slate-800 rounded-lg px-3 py-2 text-sm font-bold focus:ring-2 focus:ring-teal-500 focus:outline-none"
+              >
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-bold text-blue-700 dark:text-blue-400 block mb-1">Retail Rate (PKR) *</label>
+              <input
+                type="number"
+                required
+                value={rateStr}
+                onChange={(e) => setRateStr(e.target.value)}
+                placeholder="3099.00"
+                className="w-full border-2 border-blue-400 text-blue-800 dark:text-blue-200 bg-white dark:bg-slate-800 rounded-lg px-3 py-2 text-sm font-mono font-black focus:ring-2 focus:ring-blue-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-teal-700 dark:text-teal-400 block mb-1">Wholesale Rate (PKR)</label>
+              <input
+                type="number"
+                value={wholesalePriceStr}
+                onChange={(e) => setWholesalePriceStr(e.target.value)}
+                placeholder="2750.00"
+                className="w-full border border-teal-400 text-teal-800 dark:text-teal-200 bg-teal-50/30 dark:bg-slate-800 rounded-lg px-3 py-2 text-sm font-mono font-bold focus:ring-2 focus:ring-teal-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">Cost Price (PKR)</label>
+              <input
+                type="number"
+                value={costStr}
+                onChange={(e) => setCostStr(e.target.value)}
+                placeholder="2400.00"
+                className="w-full border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white bg-white dark:bg-slate-800 rounded-lg px-3 py-2 text-sm font-mono font-bold focus:ring-2 focus:ring-teal-500 focus:outline-none placeholder:text-slate-400"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">Opening Stock Qty</label>
+              <input
+                type="number"
+                value={stockStr}
+                onChange={(e) => setStockStr(e.target.value)}
+                placeholder="10"
+                className="w-full border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white bg-white dark:bg-slate-800 rounded-lg px-3 py-2 text-sm font-mono font-bold focus:ring-2 focus:ring-teal-500 focus:outline-none placeholder:text-slate-400"
+              />
+            </div>
+          </div>
+
+          <div className="pt-2 flex justify-end gap-3 border-t">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="px-6 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-bold text-sm rounded-lg shadow-md shadow-teal-500/20 transition active:scale-95 flex items-center gap-2"
+            >
+              {loading
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <Plus className="w-4 h-4" />}
+              {loading ? 'Creating...' : 'Add Product'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,99 @@
+{
+  "name": "store-desktop-app",
+  "version": "1.0.0",
+  "description": "",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "postinstall": "electron-rebuild -f -w better-sqlite3",
+    "dev": "vite",
+    "electron": "vite",
+    "start": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node scripts/run-tests.cjs",
+    "format": "prettier --write .",
+    "benchmark": "vitest run electron/services/__tests__/performanceBenchmark.test.ts",
+    "dist": "npm run build && electron-builder",
+    "package": "npm run build && electron-builder"
+  },
+  "build": {
+    "appId": "com.ziastore.pos",
+    "productName": "Zia Store Malakand",
+    "directories": {
+      "output": "release"
+    },
+    "icon": "public/logo.jpg",
+    "extraResources": [
+      "public/logo.jpg",
+      {
+        "from": "assets/fonts",
+        "to": "assets/fonts"
+      }
+    ],
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "${productName}_v${version}_Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}_v${version}_Portable.exe"
+    }
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "clsx": "^2.1.1",
+    "electron-log": "^5.4.4",
+    "lucide-react": "^1.48.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-hook-form": "^7.89.0",
+    "sql.js": "^1.14.2",
+    "tailwind-merge": "^3.7.0",
+    "ws": "^8.22.0",
+    "zod": "^4.6.5",
+    "zustand": "^5.0.15"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^4.2.0",
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.3",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/ws": "^8.18.1",
+    "@vitejs/plugin-react": "^6.1.1",
+    "autoprefixer": "^10.6.1",
+    "electron": "^33.4.11",
+    "eslint": "^10.11.0",
+    "postcss": "^8.5.28",
+    "prettier": "^3.9.9",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.71.0",
+    "vite": "^8.3.1",
+    "vite-plugin-electron": "^1.1.2",
+    "vite-plugin-electron-renderer": "^1.0.0",
+    "vitest": "^5.0.2"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true,
+    "better-sqlite3@11.8.1": true
+  }
+}

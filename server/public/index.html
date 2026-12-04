@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zia Store Malakand — Remote Executive Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card-bg: rgba(30, 41, 59, 0.7);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --primary: #3b82f6;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: radial-gradient(circle at 10% 20%, #0f172a 0%, #020617 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 20px; color: white;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+    }
+    .brand-title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 12px; color: var(--emerald); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .status-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 10px var(--emerald); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.15); }
+    .card-label { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .card-val { font-size: 28px; font-weight: 800; font-family: 'JetBrains Mono', monospace; margin: 8px 0 4px; }
+    .card-sub { font-size: 12px; color: var(--text-muted); }
+    .table-card {
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-top: 16px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+    th { color: var(--text-muted); font-size: 11px; text-transform: uppercase; padding: 10px 14px; border-bottom: 1px solid var(--card-border); }
+    td { padding: 12px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <div class="brand-logo">Z</div>
+      <div>
+        <div class="brand-title">Zia Store Malakand — Remote Dashboard</div>
+        <div class="brand-sub">
+          <span class="status-pulse"></span>
+          <span>Online Cloud Sync Node &bull; Read-Only Executive Portal</span>
+        </div>
+      </div>
+    </div>
+    <div style="font-size: 12px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;" id="clock">
+      Sync Interval: 15s
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-label">Today's Sales Revenue</div>
+      <div class="card-val" style="color: var(--emerald);" id="sales">Loading...</div>
+      <div class="card-sub" id="invoices">Invoices: —</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Estimated Gross Profit</div>
+      <div class="card-val" style="color: #60a5fa;" id="profit">Loading...</div>
+      <div class="card-sub">Margin: ~22% average</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Customer Receivables (Udhar)</div>
+      <div class="card-val" style="color: var(--amber);" id="receivables">Loading...</div>
+      <div class="card-sub">Outstanding balance to recover</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Stock Inventory Valuation</div>
+      <div class="card-val" style="color: #a78bfa;" id="stock">Loading...</div>
+      <div class="card-sub">Real-time cost valuation</div>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <h3 style="font-size: 15px; font-weight: 700; margin-bottom: 14px;">Top Performing Products Today</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Product Name</th>
+          <th>Units Sold</th>
+          <th>Revenue (PKR)</th>
+        </tr>
+      </thead>
+      <tbody id="topItems">
+        <tr><td colspan="3" style="text-align: center; color: var(--text-muted);">Loading live items...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    function formatPKR(minor) {
+      return (Number(minor || 0) / 100).toLocaleString('en-PK', { maximumFractionDigits: 0 }) + ' PKR';
+    }
+
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/dashboard/stats');
+        const d = await res.json();
+        document.getElementById('sales').innerText = formatPKR(d.todaySalesMinor);
+        document.getElementById('profit').innerText = formatPKR(d.totalProfitMinor);
+        document.getElementById('receivables').innerText = formatPKR(d.totalReceivablesMinor);
+        document.getElementById('stock').innerText = formatPKR(d.totalStockValueMinor);
+        document.getElementById('invoices').innerText = `Total Invoices: ${d.totalInvoices}`;
+
+        const tbody = document.getElementById('topItems');
+        if (d.topProducts && d.topProducts.length > 0) {
+          tbody.innerHTML = d.topProducts.map(p => `
+            <tr>
+              <td style="font-weight: 600;">${p.name}</td>
+              <td class="font-mono">${p.qty}</td>
+              <td class="font-mono" style="color: var(--emerald); font-weight: 700;">${formatPKR(p.revenueMinor)}</td>
+            </tr>
+          `).join('');
+        }
+      } catch (e) {
+        console.error('Failed to load stats:', e);
+      }
+    }
+
+    loadStats();
+    setInterval(loadStats, 15000);
+  </script>
+</body>
+</html>
