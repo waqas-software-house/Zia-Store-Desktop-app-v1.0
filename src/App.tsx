@@ -74,7 +74,11 @@ const AppContent: React.FC = () => {
     { id: 2, title: 'Backup Complete', message: 'Automatic backup created successfully.', type: 'success', isRead: false, createdAt: new Date().toISOString() },
   ]);
 
-  const { theme, density, language, isLocked, lock, unlock, setTheme, setDensity, setLanguage } = useUiStore();
+  const { theme, density, language, isLocked, lock, unlock, setTheme, setDensity, setLanguage, applyTokens } = useUiStore();
+
+  useEffect(() => {
+    applyTokens();
+  }, [theme, density, language, applyTokens]);
   const { newInvoice, holdInvoice, clearCart, undoLastChange } = usePosStore();
   const { showToast } = useToast();
 

@@ -317,9 +317,16 @@ export const AppShell: React.FC<AppShellProps> = ({
     },
   ];
 
+  const isCinematic = theme === 'cinematic' || theme === 'ultra-cinematic';
+
   return (
-    <div className="relative flex h-screen w-screen flex-col bg-[#EEF2FA] dark:bg-slate-950 overflow-hidden select-none font-sans">
-      {/* Crystal-clear 4K Luxury Supermarket Background (active in Cinematic theme across all pages) */}
+    <div
+      className={clsx(
+        'relative flex h-screen w-screen flex-col overflow-hidden select-none font-sans',
+        isCinematic ? 'bg-transparent' : 'bg-[#EEF2FA] dark:bg-slate-950'
+      )}
+    >
+      {/* Crystal-clear 4K Luxury Supermarket Background (active in Cinematic & Ultra Cinematic themes across all pages) */}
       <CinematicBackdrop />
 
       {/* ═══ CUSTOM REACT VS CODE–STYLE DESKTOP MENU BAR ══════════════════ */}
@@ -334,8 +341,15 @@ export const AppShell: React.FC<AppShellProps> = ({
         roleName={currentUser?.roleName || 'Admin'}
       />
 
-      {/* ═══ TOP HORIZONTAL NAVIGATION BAR (Reference Image Style) ═════════ */}
-      <header className="relative z-30 h-12 bg-[#F4F6FC] dark:bg-[#0F172A] border-b border-[#D5DDF0] dark:border-slate-800 flex items-center justify-between shrink-0">
+      {/* ═══ TOP HORIZONTAL NAVIGATION BAR ════════════════════════════════ */}
+      <header
+        className={clsx(
+          'relative z-30 h-12 border-b flex items-center justify-between shrink-0',
+          isCinematic
+            ? 'bg-slate-950/60 backdrop-blur-xl border-white/15 shadow-[0_6px_24px_-8px_rgba(0,0,0,0.6)]'
+            : 'bg-[#F4F6FC] dark:bg-[#0F172A] border-[#D5DDF0] dark:border-slate-800'
+        )}
+      >
         {/* Left: Hamburger aligned with icon rail + Horizontal Menu Links */}
         <div className="flex items-center h-full min-w-0">
           <div className="w-14 h-full flex items-center justify-center border-e border-[#D5DDF0] dark:border-slate-800 shrink-0">
@@ -406,13 +420,23 @@ export const AppShell: React.FC<AppShellProps> = ({
           <button
             type="button"
             onClick={() =>
-              setTheme(theme === 'light' ? 'dark' : theme === 'dark' ? 'cinematic' : 'light')
+              setTheme(
+                theme === 'ultra-cinematic'
+                  ? 'cinematic'
+                  : theme === 'cinematic'
+                  ? 'dark'
+                  : theme === 'dark'
+                  ? 'light'
+                  : 'ultra-cinematic'
+              )
             }
-            className="w-8 h-8 rounded-md flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#E2E8F7] dark:hover:bg-slate-800 transition cursor-pointer"
-            title={`Theme: ${theme} (Click to switch Light / Dark / Cinematic)`}
+            className="w-8 h-8 rounded-md flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#E2E8F7] dark:hover:bg-white/10 transition cursor-pointer"
+            title={`Theme: ${theme} (Click to switch Ultra Cinematic / Cinematic / Dark / Light)`}
             aria-label={`Current theme ${theme}. Click to cycle theme.`}
           >
-            {theme === 'cinematic' ? (
+            {theme === 'ultra-cinematic' ? (
+              <Sparkles className="w-4 h-4 text-amber-400" />
+            ) : theme === 'cinematic' ? (
               <Sparkles className="w-4 h-4 text-cyan-400" />
             ) : theme === 'dark' ? (
               <Sun className="w-4 h-4 text-amber-400" />
@@ -444,8 +468,8 @@ export const AppShell: React.FC<AppShellProps> = ({
         <aside
           aria-label="Quick navigation"
           className={clsx(
-            'bg-[#F8FAFE] dark:bg-[#0F172A] border-e border-[#D5DDF0] dark:border-slate-800 flex flex-col py-3 transition-all duration-200 shrink-0 z-20 select-none overflow-y-auto scrollbar-none',
-            railExpanded ? 'w-48 px-2' : 'w-14 items-center'
+            'bg-white/80 dark:bg-slate-950/70 backdrop-blur-xl border-e border-slate-200/80 dark:border-white/15 flex flex-col py-3 transition-all duration-200 shrink-0 z-20 select-none overflow-y-auto scrollbar-none shadow-[4px_0_24px_-8px_rgba(0,0,0,0.35)]',
+            railExpanded ? 'w-52 px-2.5' : 'w-16 items-center'
           )}
         >
           <div className="flex flex-col gap-2.5 w-full items-center">
@@ -466,31 +490,40 @@ export const AppShell: React.FC<AppShellProps> = ({
                   title={label}
                   aria-label={label}
                   className={clsx(
-                    'group relative flex items-center transition cursor-pointer',
+                    'group relative flex items-center transition-all duration-200 cursor-pointer',
                     railExpanded
                       ? clsx(
-                          'w-full gap-2.5 px-2 py-1.5 rounded-lg text-xs font-bold text-left',
+                          'w-full gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-left border',
                           isActive
-                            ? 'bg-[#DDE5FA] dark:bg-blue-950/70 text-[#0F172A] dark:text-white'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-[#E8EEFA] dark:hover:bg-slate-800'
+                            ? 'bg-gradient-to-r from-emerald-500/20 via-blue-500/15 to-transparent text-slate-900 dark:text-white border-emerald-400/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_4px_14px_-4px_rgba(16,185,129,0.4)]'
+                            : 'border-transparent text-slate-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-white/10 hover:translate-x-0.5'
                         )
                       : clsx(
-                          'justify-center w-10 h-10 rounded-full',
-                          isActive ? 'ring-2 ring-[#1D6CE0] ring-offset-2 dark:ring-offset-slate-900' : 'hover:scale-105'
+                          'justify-center w-11 h-11 rounded-2xl',
+                          isActive
+                            ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-slate-900/80 scale-105 shadow-[0_0_18px_rgba(16,185,129,0.55)]'
+                            : 'hover:-translate-y-0.5 hover:scale-105'
                         )
                   )}
                 >
                   <span
                     className={clsx(
-                      'w-9 h-9 rounded-full flex items-center justify-center shadow-xs shrink-0',
+                      'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 shadow-[inset_0_1px_1px_rgba(255,255,255,0.5),inset_0_-2px_4px_rgba(0,0,0,0.3),0_6px_14px_-3px_rgba(0,0,0,0.45)] border border-white/25',
                       item.badgeBg
                     )}
                   >
-                    <Icon className="w-4.5 h-4.5" strokeWidth={2.2} />
+                    <Icon className="w-4.5 h-4.5 drop-shadow-xs" strokeWidth={2.3} />
                   </span>
-                  {railExpanded && <span className="truncate">{label}</span>}
+                  {railExpanded && (
+                    <span className={clsx('truncate', language === 'ur' && 'font-urdu text-[15px]')}>
+                      {label}
+                    </span>
+                  )}
                   {!railExpanded && (
-                    <span className="absolute left-full ms-2.5 hidden group-hover:flex items-center px-2.5 py-1 bg-slate-900 text-white text-xs font-semibold rounded-md shadow-lg whitespace-nowrap z-50 pointer-events-none">
+                    <span className={clsx(
+                      'absolute left-full ms-3 hidden group-hover:flex items-center px-3 py-1.5 bg-slate-950/95 backdrop-blur-md text-white text-xs font-bold rounded-lg border border-white/15 shadow-2xl whitespace-nowrap z-50 pointer-events-none',
+                      language === 'ur' && 'font-urdu text-[15px]'
+                    )}>
                       {label}
                     </span>
                   )}
@@ -501,7 +534,12 @@ export const AppShell: React.FC<AppShellProps> = ({
         </aside>
 
         {/* Main Screen Outlet */}
-        <main className="flex-1 overflow-hidden flex flex-col bg-[#EEF2FA] dark:bg-slate-950 min-h-0">
+        <main
+          className={clsx(
+            'flex-1 overflow-hidden flex flex-col min-h-0',
+            isCinematic ? 'bg-transparent' : 'bg-[#EEF2FA] dark:bg-slate-950'
+          )}
+        >
           {children}
         </main>
       </div>

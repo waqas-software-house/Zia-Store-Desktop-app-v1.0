@@ -673,7 +673,7 @@ export const PosScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 flex overflow-hidden bg-[#EEF2FA] dark:bg-slate-950 p-2 gap-2 select-none relative min-h-0">
+    <div className="flex-1 flex overflow-hidden bg-[#EEF2FA] dark:bg-transparent p-2.5 gap-2.5 select-none relative min-h-0">
       {/* ═══ REGISTER SHIFT LOCKED OVERLAY ════════════════════════════════ */}
       {!registerShift && (
         <div className="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
@@ -702,7 +702,7 @@ export const PosScreen: React.FC = () => {
       {/* ══════════════════════════════════════════════════════════════════ */}
       <div className="w-[62%] flex flex-col gap-2 min-h-0">
         {/* 1. TOP CONTROL BAR: Invoice No / Products / Barcode + Clock + New Invoice / Reverse Sale */}
-        <div className="bg-white dark:bg-slate-900 rounded-md border border-[#CBD5E1] dark:border-slate-800 p-2 flex items-stretch gap-2 shrink-0 shadow-2xs">
+        <div className="bg-white/95 dark:bg-slate-950/65 backdrop-blur-xl rounded-xl border border-[#CBD5E1] dark:border-white/15 p-2 flex items-stretch gap-2 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_10px_28px_-10px_rgba(0,0,0,0.45)]">
           {/* Left 3-row input panel + ▲▼ spinner */}
           <div className="flex-1 flex border border-[#CBD5E1] dark:border-slate-700 rounded overflow-hidden min-w-0">
             <div className="flex-1 flex flex-col divide-y divide-[#D8E0F0] dark:divide-slate-700 bg-[#F3F6FD] dark:bg-slate-800/70 min-w-0">
@@ -886,7 +886,7 @@ export const PosScreen: React.FC = () => {
                   showToast('New invoice started (F1)', 'info');
                   refocusScanner();
                 }}
-                className="bg-[#0B7A4B] hover:bg-[#09633D] active:scale-[0.98] text-white font-bold text-sm rounded shadow-2xs transition flex flex-col items-center justify-center leading-tight cursor-pointer px-2"
+                className="bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 active:scale-[0.98] text-white font-extrabold text-sm rounded-xl border border-emerald-300/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_6px_14px_-4px_rgba(16,185,129,0.55)] transition flex flex-col items-center justify-center leading-tight cursor-pointer px-2"
                 title="Start New Invoice (F1)"
               >
                 <span>New</span>
@@ -895,7 +895,7 @@ export const PosScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsReverseSaleOpen(true)}
-                className="bg-[#F57C1F] hover:bg-[#DC6A14] active:scale-[0.98] text-white font-bold text-sm rounded shadow-2xs transition flex flex-col items-center justify-center leading-tight cursor-pointer px-2"
+                className="bg-gradient-to-b from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 active:scale-[0.98] text-white font-extrabold text-sm rounded-xl border border-amber-300/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_6px_14px_-4px_rgba(245,158,11,0.55)] transition flex flex-col items-center justify-center leading-tight cursor-pointer px-2"
                 title="Reverse / Return Sale (F2)"
               >
                 <span>Reverse</span>
@@ -905,11 +905,11 @@ export const PosScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* 2. CART TABLE (Soft lavender header, blue + and red − circular buttons) */}
-        <div className="flex-1 bg-white dark:bg-slate-900 rounded-md border border-[#CBD5E1] dark:border-slate-800 overflow-hidden flex flex-col min-h-0 shadow-2xs">
+        {/* 2. CART TABLE (3D Frosted Glass Container) */}
+        <div className="flex-1 bg-white/95 dark:bg-slate-950/65 backdrop-blur-xl rounded-xl border border-[#CBD5E1] dark:border-white/15 overflow-hidden flex flex-col min-h-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_30px_-10px_rgba(0,0,0,0.5)]">
           <div className="flex-1 overflow-y-auto min-h-0">
             <table className="w-full border-collapse text-left">
-              <thead className="sticky top-0 bg-[#DCE3F7] dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 text-xs font-bold border-b border-[#C5D0EC] dark:border-slate-700 z-10">
+              <thead className="sticky top-0 bg-[#DCE3F7] dark:bg-gradient-to-r dark:from-slate-900/95 dark:via-blue-950/95 dark:to-slate-900/95 text-[#0F172A] dark:text-amber-200 text-xs font-extrabold uppercase tracking-wider border-b border-[#C5D0EC] dark:border-white/15 z-10">
                 <tr>
                   <th className="py-2.5 px-3 w-10 text-center">#</th>
                   <th className="py-2.5 px-3">Description</th>
@@ -1098,8 +1098,8 @@ export const PosScreen: React.FC = () => {
 
         {/* 3. BOTTOM SPLIT: CUSTOMER & ACTIONS (LEFT) + MINT TOTALS SUMMARY (RIGHT) */}
         <div className="grid grid-cols-12 gap-2 shrink-0">
-          {/* Bottom-Left: Customer & Actions */}
-          <div className="col-span-7 bg-white dark:bg-slate-900 rounded-md border border-[#CBD5E1] dark:border-slate-800 p-2.5 flex flex-col gap-2 shadow-2xs">
+          {/* Bottom-Left: Customer & Actions (3D Glass Panel) */}
+          <div className="col-span-7 bg-white/90 dark:bg-slate-900/75 backdrop-blur-xl rounded-xl border border-slate-200/90 dark:border-white/15 p-3 flex flex-col gap-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_28px_-10px_rgba(0,0,0,0.45)]">
             {/* Customer dropdown */}
             <div className="flex items-center gap-2">
               <User className="w-4 h-4 text-slate-600 dark:text-slate-400 shrink-0" />
@@ -1194,7 +1194,7 @@ export const PosScreen: React.FC = () => {
               </div>
             </div>
 
-            {/* Bottom 3 Teal Buttons: Credit (F12) | Customer Sales Info | Add Tax */}
+            {/* Bottom 3 Metallic 3D Teal Buttons: Credit (F12) | Customer Sales Info | Add Tax */}
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
@@ -1202,14 +1202,14 @@ export const PosScreen: React.FC = () => {
                   if (items.length > 0) setIsPaymentOpen(true);
                   else showToast('Add items before credit sale', 'info');
                 }}
-                className="h-11 px-2 rounded bg-[#0D9488] hover:bg-[#0F766E] active:scale-[0.98] text-white text-xs font-bold shadow-2xs transition cursor-pointer flex items-center justify-center text-center"
+                className="h-11 px-2 rounded-xl bg-gradient-to-b from-teal-500 to-emerald-700 hover:from-teal-400 hover:to-emerald-600 active:scale-[0.98] text-white text-xs font-extrabold border border-teal-300/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_6px_14px_-4px_rgba(13,148,136,0.55)] transition cursor-pointer flex items-center justify-center text-center"
               >
                 Credit (F12)
               </button>
               <button
                 type="button"
                 onClick={() => setIsCustomerInfoOpen(true)}
-                className="h-11 px-2 rounded bg-[#0D9488] hover:bg-[#0F766E] active:scale-[0.98] text-white text-xs font-bold shadow-2xs transition cursor-pointer flex flex-col items-center justify-center leading-tight text-center"
+                className="h-11 px-2 rounded-xl bg-gradient-to-b from-teal-500 to-emerald-700 hover:from-teal-400 hover:to-emerald-600 active:scale-[0.98] text-white text-xs font-extrabold border border-teal-300/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_6px_14px_-4px_rgba(13,148,136,0.55)] transition cursor-pointer flex flex-col items-center justify-center leading-tight text-center"
               >
                 <span>Customer</span>
                 <span>Sales Info</span>
@@ -1217,15 +1217,15 @@ export const PosScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={handleAddTaxPrompt}
-                className="h-11 px-2 rounded bg-[#0D9488] hover:bg-[#0F766E] active:scale-[0.98] text-white text-xs font-bold shadow-2xs transition cursor-pointer flex items-center justify-center text-center"
+                className="h-11 px-2 rounded-xl bg-gradient-to-b from-teal-500 to-emerald-700 hover:from-teal-400 hover:to-emerald-600 active:scale-[0.98] text-white text-xs font-extrabold border border-teal-300/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_6px_14px_-4px_rgba(13,148,136,0.55)] transition cursor-pointer flex items-center justify-center text-center"
               >
                 Add Tax
               </button>
             </div>
           </div>
 
-          {/* Bottom-Right: Mint Totals Summary + Grand Total Green/Amber Bar */}
-          <div className="col-span-5 bg-[#E6F7F4] dark:bg-slate-900 rounded-md border border-[#B8E3DC] dark:border-slate-700 overflow-hidden flex flex-col justify-between shadow-2xs">
+          {/* Bottom-Right: 3D Glass Totals Summary + Metallic Green/Gold Grand Total Bar */}
+          <div className="col-span-5 bg-[#E6F7F4] dark:bg-slate-950/70 backdrop-blur-xl rounded-xl border border-[#B8E3DC] dark:border-emerald-400/25 overflow-hidden flex flex-col justify-between shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_12px_30px_-10px_rgba(0,0,0,0.55)]">
             <div className="p-2.5 space-y-1.5 text-sm">
               <div className="flex items-center justify-between">
                 <span className="text-slate-700 dark:text-slate-300 font-medium">{t('totalQty')}:</span>
@@ -1417,21 +1417,21 @@ export const PosScreen: React.FC = () => {
           </label>
         </div>
 
-        {/* 3. Categories 5-Column White Tile Grid */}
+          {/* 3. Categories 5-Column Interactive 3D Glass Tile Grid */}
         <div className="shrink-0">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-extrabold text-[#1E3A8A] dark:text-blue-300">Categories</span>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs font-extrabold tracking-wide uppercase text-[#1E3A8A] dark:text-amber-300">Categories</span>
             {activeCategoryId !== null && (
               <button
                 type="button"
                 onClick={() => setActiveCategory(null)}
-                className="text-xs font-semibold text-[#1D6CE0] hover:underline cursor-pointer"
+                className="text-xs font-bold text-[#1D6CE0] dark:text-emerald-300 hover:underline cursor-pointer"
               >
                 Show All
               </button>
             )}
           </div>
-          <div className="grid grid-cols-5 gap-1.5 max-h-[150px] overflow-y-auto p-0.5">
+          <div className="grid grid-cols-5 gap-1.5 max-h-[154px] overflow-y-auto p-0.5">
             {categories.map((cat) => {
               const isSelected = activeCategoryId === cat.id;
               return (
@@ -1440,10 +1440,10 @@ export const PosScreen: React.FC = () => {
                   type="button"
                   onClick={() => setActiveCategory(isSelected ? null : cat.id)}
                   title={cat.name}
-                  className={`min-h-[44px] px-1.5 py-2 rounded border text-center text-[11px] font-bold uppercase leading-tight transition cursor-pointer active:scale-95 flex items-center justify-center ${
+                  className={`min-h-[44px] px-1.5 py-2 rounded-xl border text-center text-[11px] font-extrabold uppercase leading-tight transition-all duration-200 cursor-pointer active:scale-95 flex items-center justify-center ${
                     isSelected
-                      ? 'bg-[#1D6CE0] text-white border-[#1557B8] shadow-xs'
-                      : 'bg-white dark:bg-slate-800 text-[#0F172A] dark:text-slate-100 border-[#CBD5E1] dark:border-slate-700 hover:bg-[#EEF2FC] dark:hover:bg-slate-700 hover:border-[#1D6CE0]'
+                      ? 'bg-gradient-to-b from-emerald-500 to-teal-700 text-white border-emerald-300/60 shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_6px_16px_-4px_rgba(16,185,129,0.6)] -translate-y-0.5'
+                      : 'bg-white/90 dark:bg-slate-900/75 backdrop-blur-md text-[#0F172A] dark:text-slate-100 border-slate-200/90 dark:border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_4px_10px_-4px_rgba(0,0,0,0.35)] hover:border-emerald-400/70 hover:-translate-y-0.5 hover:bg-emerald-50/80 dark:hover:bg-slate-800/90'
                   }`}
                 >
                   <span className="line-clamp-2 break-words">{cat.name}</span>
@@ -1453,8 +1453,8 @@ export const PosScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* 4. Products Panel (Soft Lavender Background Container) */}
-        <div className="flex-1 bg-[#E2E8F7] dark:bg-slate-800/70 rounded-md border border-[#CBD5E1] dark:border-slate-700 p-2 flex flex-col min-h-0">
+        {/* 4. Products Panel (Translucent 3D Glass Container preserving Product Cards) */}
+        <div className="flex-1 bg-white/65 dark:bg-slate-900/55 backdrop-blur-md rounded-xl border border-slate-200/80 dark:border-white/15 p-2 flex flex-col min-h-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_30px_-12px_rgba(0,0,0,0.45)]">
           <div className="text-xs font-extrabold text-[#1E3A8A] dark:text-blue-300 mb-1.5 shrink-0 flex items-center justify-between">
             <span>Products</span>
             <span className="font-mono text-slate-600 dark:text-slate-400 font-semibold">

@@ -308,6 +308,14 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = ({
                 checked: theme === 'cinematic',
                 onClick: () => setTheme('cinematic'),
               },
+              {
+                id: 'theme-ultra-cinematic',
+                labelEn: 'Ultra Cinematic 3D',
+                labelUr: 'الٹرا سینماٹک تھری ڈی',
+                icon: Sparkles,
+                checked: theme === 'ultra-cinematic',
+                onClick: () => setTheme('ultra-cinematic'),
+              },
             ],
           },
           {

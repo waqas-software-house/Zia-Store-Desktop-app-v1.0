@@ -33,6 +33,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
     tabs,
     newInvoice,
     setLoyaltyPointsRedeemed,
+    setDiscountAmount,
+    setDiscountPercent,
+    clearAllDiscounts,
   } = usePosStore();
 
   const currentTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
@@ -44,10 +47,52 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
     invoiceNo,
     subTotalMinor,
     discountMinor,
+    overallDiscountMinor,
+    overallDiscountPercent,
+    promotionalDiscountMinor,
     taxMinor,
     taxRatePercent,
     loyaltyPointsRedeemed,
   } = currentTab;
+
+  // Inline real-time discount editor state
+  const [discMode, setDiscMode] = useState<'percent' | 'fixed'>('percent');
+  const [discInput, setDiscInput] = useState<string>('');
+
+  const maxAllowedPercent = (() => {
+    try {
+      const raw = localStorage.getItem('zia_current_user');
+      const role = raw ? String(JSON.parse(raw)?.roleName || '').toLowerCase() : 'admin';
+      if (role.includes('admin') || role.includes('owner')) return 100;
+      if (role.includes('manager')) return 50;
+      return 15;
+    } catch {
+      return 100;
+    }
+  })();
+
+  const lineDiscountsMinor = items.reduce((sum, it) => sum + (it.lineDiscountMinor || 0), 0);
+  const autoDiscountsMinor = lineDiscountsMinor + (promotionalDiscountMinor || 0);
+  const maxAllowedDiscountMinor = Math.round(subTotalMinor * (maxAllowedPercent / 100));
+  const remainingEligibleDiscountMinor = Math.max(0, maxAllowedDiscountMinor - discountMinor);
+  const effectiveDiscountPercent = subTotalMinor > 0 ? (discountMinor / subTotalMinor) * 100 : 0;
+
+  const applyInlineDiscount = (mode: 'percent' | 'fixed', rawVal: string) => {
+    setDiscInput(rawVal);
+    const num = parseFloat(rawVal);
+    if (isNaN(num) || num <= 0) {
+      setDiscountAmount(0);
+      return;
+    }
+    if (mode === 'percent') {
+      const clampedPct = Math.min(maxAllowedPercent, Math.max(0, num));
+      setDiscountPercent(clampedPct);
+    } else {
+      const minor = toMinor(num);
+      const maxManual = Math.max(0, maxAllowedDiscountMinor - autoDiscountsMinor);
+      setDiscountAmount(Math.min(maxManual, Math.max(0, minor)));
+    }
+  };
 
   const {
     autoPrintOnPayment,
@@ -263,19 +308,98 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
           </div>
 
           <div className="p-6 overflow-y-auto space-y-4">
-            {/* Grand Total Banner */}
-            <div className="bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent border border-emerald-500/25 dark:border-emerald-500/20 rounded-2xl p-4 flex items-center justify-between">
-              <div>
-                <span className="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-400 uppercase tracking-wider">
-                  Total Payable Amount
-                </span>
-                <div className="text-3xl font-black text-emerald-700 dark:text-emerald-300 font-mono tracking-tight">
-                  {formatMoney(grandTotalMinor)} <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">PKR</span>
+            {/* All-in-One Real-Time Financial & Discount Summary */}
+            <div className="bg-gradient-to-br from-emerald-500/15 via-slate-900/10 to-amber-500/10 border border-emerald-500/30 dark:border-emerald-400/25 rounded-2xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
+                    Final Payable Amount
+                  </span>
+                  <div className="text-3xl font-black text-emerald-700 dark:text-emerald-300 font-mono tracking-tight">
+                    {formatMoney(grandTotalMinor)} <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">PKR</span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-right text-[11px]">
+                  <span className="text-slate-500 dark:text-slate-400">Original Subtotal:</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white">{formatMoney(subTotalMinor)}</span>
+                  <span className="text-slate-500 dark:text-slate-400">Auto / Item Disc:</span>
+                  <span className="font-mono font-bold text-amber-700 dark:text-amber-300">-{formatMoney(autoDiscountsMinor)}</span>
+                  <span className="text-slate-500 dark:text-slate-400">Manual Disc ({effectiveDiscountPercent.toFixed(1)}%):</span>
+                  <span className="font-mono font-bold text-amber-700 dark:text-amber-300">-{formatMoney(overallDiscountMinor)}</span>
+                  <span className="text-slate-500 dark:text-slate-400">Tax / VAT ({taxRatePercent}%):</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white">{formatMoney(taxMinor)}</span>
                 </div>
               </div>
-              <div className="text-right">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Items: {items.length}</span>
-                <div className="text-xs font-bold text-slate-700 dark:text-slate-300">Tax Included: {toMajor(taxMinor)} PKR</div>
+
+              {/* Live Inline Discount Controls + Authorized Limit Telemetry */}
+              <div className="pt-2.5 border-t border-emerald-500/20 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDiscMode('percent');
+                        setDiscInput(overallDiscountPercent > 0 ? String(overallDiscountPercent) : '');
+                      }}
+                      className={`px-2 py-0.5 rounded-md ${discMode === 'percent' ? 'bg-amber-500 text-white' : 'text-slate-600 dark:text-slate-300'}`}
+                    >
+                      %
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDiscMode('fixed');
+                        setDiscInput(overallDiscountMinor > 0 ? String(toMajor(overallDiscountMinor)) : '');
+                      }}
+                      className={`px-2 py-0.5 rounded-md ${discMode === 'fixed' ? 'bg-amber-500 text-white' : 'text-slate-600 dark:text-slate-300'}`}
+                    >
+                      PKR
+                    </button>
+                  </div>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.5"
+                    value={discInput}
+                    onChange={(e) => applyInlineDiscount(discMode, e.target.value)}
+                    placeholder={discMode === 'percent' ? `0-${maxAllowedPercent}%` : 'Fixed PKR'}
+                    className="w-24 px-2 py-1 text-xs font-mono font-bold rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                  />
+                  {[5, 10, 15].filter((p) => p <= maxAllowedPercent).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setDiscMode('percent');
+                        applyInlineDiscount('percent', String(preset));
+                      }}
+                      className="px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-700/70"
+                    >
+                      {preset}%
+                    </button>
+                  ))}
+                  {discountMinor > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearAllDiscounts();
+                        setDiscInput('');
+                      }}
+                      className="px-2 py-1 rounded-lg text-[11px] font-bold bg-rose-100 hover:bg-rose-200 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-3 text-[10.5px] font-mono">
+                  <span className="text-emerald-700 dark:text-emerald-300 font-bold">
+                    Saved: {formatMoney(discountMinor)}
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    Max ({maxAllowedPercent}%): {formatMoney(maxAllowedDiscountMinor)} · Rem: {formatMoney(remainingEligibleDiscountMinor)}
+                  </span>
+                </div>
               </div>
             </div>
 

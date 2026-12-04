@@ -86,6 +86,8 @@ export const SettingsScreen: React.FC = () => {
     setAnimationSpeed,
     accentColor,
     setAccentColor,
+    graphicsQuality,
+    setGraphicsQuality,
     resetAppearanceDefaults,
   } = useUiStore();
 
@@ -1222,7 +1224,7 @@ export const SettingsScreen: React.FC = () => {
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
                 Active Theme
               </label>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {(
                   [
                     {
@@ -1242,6 +1244,12 @@ export const SettingsScreen: React.FC = () => {
                       title: 'Cinematic 3D Glass',
                       desc: 'Frosted glassmorphism with showroom depth',
                       preview: 'from-blue-950 via-indigo-950 to-emerald-950 border-cyan-500/50 text-cyan-100',
+                    },
+                    {
+                      id: 'ultra-cinematic',
+                      title: 'Ultra Cinematic 3D',
+                      desc: '4K luxury showroom + metallic 3D depth',
+                      preview: 'from-emerald-950 via-slate-900 to-amber-950 border-amber-400/60 text-amber-200',
                     },
                   ] as { id: Theme; title: string; desc: string; preview: string }[]
                 ).map((tOpt) => {
@@ -1290,6 +1298,32 @@ export const SettingsScreen: React.FC = () => {
                 >
                   <RotateCcw className="w-3 h-3" /> Reset Defaults
                 </button>
+              </div>
+
+              {/* Graphics Performance Quality Mode */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Graphics Performance Mode (Adaptive)
+                </label>
+                <div className="grid grid-cols-4 gap-2">
+                  {(['low', 'balanced', 'high', 'ultra'] as const).map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => {
+                        setGraphicsQuality(q);
+                        showToast(`Graphics quality set to ${q.toUpperCase()}`, 'info');
+                      }}
+                      className={`py-1.5 px-2 rounded-lg text-xs font-bold uppercase border transition cursor-pointer ${
+                        graphicsQuality === q
+                          ? 'bg-emerald-600 text-white border-emerald-500 shadow-xs'
+                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-emerald-400'
+                      }`}
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Background Scene + Accent Color */}

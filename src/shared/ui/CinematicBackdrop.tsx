@@ -13,13 +13,13 @@ export const CinematicBackdrop: React.FC<CinematicBackdropProps> = ({
   alwaysShow = false,
   showSignageOverlay = false,
 }) => {
-  const { theme, cinematicBg, bgBrightness, bgBlur, animationSpeed, enableAnimations } = useUiStore();
+  const { theme, cinematicBg, bgBrightness, bgBlur, animationSpeed, enableAnimations, graphicsQuality } = useUiStore();
 
-  const shouldRender = alwaysShow || theme === 'cinematic';
+  const shouldRender = alwaysShow || theme === 'cinematic' || theme === 'ultra-cinematic';
   if (!shouldRender) return null;
 
   const animClass =
-    !enableAnimations || animationSpeed === 'off'
+    !enableAnimations || animationSpeed === 'off' || graphicsQuality === 'low'
       ? ''
       : animationSpeed === 'normal'
       ? 'cinematic-pan-normal'

@@ -100,26 +100,38 @@ export function generateInvoiceReceiptText(
   storePhone = '+92 300 1234567',
   lang: WhatsAppLanguage = 'en'
 ): string {
-  const dateStr = new Date(invoice.date).toLocaleDateString();
-  const subTotal = toMajor(invoice.subTotalMinor || invoice.grandTotalMinor).toLocaleString();
-  const discount = toMajor(invoice.discountMinor || 0).toLocaleString();
-  const grandTotal = toMajor(invoice.grandTotalMinor).toLocaleString();
-  const paid = toMajor(invoice.paidMinor || 0).toLocaleString();
-  const balance = toMajor(invoice.balanceMinor || 0).toLocaleString();
+  const raw = invoice as any;
+  const safeStoreName = String(storeName || 'Zia Store Malakand');
+  const invoiceNo = raw?.invoiceNo ?? raw?.invoice_no ?? '—';
+  const totalQty = raw?.totalQty ?? raw?.total_qty ?? 0;
+  const grandTotalMinor = Number(raw?.grandTotalMinor ?? raw?.grand_total_minor ?? 0);
+  const subTotalMinor = Number(raw?.subTotalMinor ?? raw?.sub_total_minor ?? grandTotalMinor);
+  const discountMinor = Number(raw?.discountMinor ?? raw?.discount_minor ?? 0);
+  const paidMinor = Number(raw?.paidMinor ?? raw?.paid_minor ?? 0);
+  const balanceMinor = Number(raw?.balanceMinor ?? raw?.balance_minor ?? 0);
+  const paymentType = String(raw?.paymentType ?? raw?.payment_type ?? raw?.paymentMethod ?? 'cash').toUpperCase();
+  const invCustomerName = raw?.customerName ?? raw?.customer_name;
+  const dateStr = raw?.date ? new Date(raw.date).toLocaleDateString() : new Date().toLocaleDateString();
+
+  const subTotal = toMajor(subTotalMinor).toLocaleString();
+  const discount = toMajor(discountMinor).toLocaleString();
+  const grandTotal = toMajor(grandTotalMinor).toLocaleString();
+  const paid = toMajor(paidMinor).toLocaleString();
+  const balance = toMajor(balanceMinor).toLocaleString();
 
   if (lang === 'ur') {
     return (
-      `*${storeName} — ڈیجیٹل رسید*\n` +
+      `*${safeStoreName} — ڈیجیٹل رسید*\n` +
       `━━━━━━━━━━━━━━━━━━━━\n` +
-      `رسید نمبر: *#${invoice.invoiceNo}*\n` +
+      `رسید نمبر: *#${invoiceNo}*\n` +
       `تاریخ: ${dateStr}\n` +
-      `گاہک کا نام: ${customer?.name || invoice.customerName || 'معزز گاہک'}\n` +
-      `کل اشیاء: ${invoice.totalQty}\n` +
-      (invoice.discountMinor > 0 ? `سب ٹوٹل: ${subTotal} روپے\nرعایت / بچت: *-${discount} روپے*\n` : '') +
+      `گاہک کا نام: ${customer?.name || invCustomerName || 'معزز گاہک'}\n` +
+      `کل اشیاء: ${totalQty}\n` +
+      (discountMinor > 0 ? `سب ٹوٹل: ${subTotal} روپے\nرعایت / بچت: *-${discount} روپے*\n` : '') +
       `*کل رقم: ${grandTotal} روپے*\n` +
       `وصول شدہ رقم: ${paid} روپے\n` +
-      (invoice.balanceMinor > 0 ? `بقایا رقم: *${balance} روپے*\n` : '') +
-      `ادائیگی طریقہ: ${invoice.paymentType.toUpperCase()}\n` +
+      (balanceMinor > 0 ? `بقایا رقم: *${balance} روپے*\n` : '') +
+      `ادائیگی طریقہ: ${paymentType}\n` +
       `━━━━━━━━━━━━━━━━━━━━\n` +
       `ہم سے خریداری کا شکریہ!\n` +
       `رابطہ: ${storePhone}`
@@ -127,19 +139,19 @@ export function generateInvoiceReceiptText(
   }
 
   return (
-    `*${storeName.toUpperCase()} — DIGITAL RECEIPT*\n` +
+    `*${safeStoreName.toUpperCase()} — DIGITAL RECEIPT*\n` +
     `----------------------------------------\n` +
-    `Invoice #: *#${invoice.invoiceNo}*\n` +
+    `Invoice #: *#${invoiceNo}*\n` +
     `Date: ${dateStr}\n` +
-    `Customer: ${customer?.name || invoice.customerName || 'Valued Customer'}\n` +
-    `Total Items: ${invoice.totalQty}\n` +
-    (invoice.discountMinor > 0 ? `Subtotal: PKR ${subTotal}\nDiscount Savings: *-PKR ${discount}*\n` : '') +
+    `Customer: ${customer?.name || invCustomerName || 'Valued Customer'}\n` +
+    `Total Items: ${totalQty}\n` +
+    (discountMinor > 0 ? `Subtotal: PKR ${subTotal}\nDiscount Savings: *-PKR ${discount}*\n` : '') +
     `*Grand Total: PKR ${grandTotal}*\n` +
     `Paid: PKR ${paid}\n` +
-    (invoice.balanceMinor > 0 ? `*Balance Due: PKR ${balance}*\n` : '') +
-    `Payment: ${invoice.paymentType.toUpperCase()}\n` +
+    (balanceMinor > 0 ? `*Balance Due: PKR ${balance}*\n` : '') +
+    `Payment: ${paymentType}\n` +
     `----------------------------------------\n` +
-    `Thank you for shopping at ${storeName}!\n` +
+    `Thank you for shopping at ${safeStoreName}!\n` +
     `Support & Inquiries: ${storePhone}`
   );
 }
@@ -196,7 +208,7 @@ export function generateAccountStatementText(
   }
 
   return (
-    `*${storeName.toUpperCase()} — ACCOUNT STATEMENT*\n` +
+    `*${String(storeName || 'Zia Store Malakand').toUpperCase()} — ACCOUNT STATEMENT*\n` +
     `Date: ${dateStr}\n` +
     `Customer: *${customer.name}* (Phone: ${customer.phone || 'N/A'})\n` +
     `----------------------------------------\n` +

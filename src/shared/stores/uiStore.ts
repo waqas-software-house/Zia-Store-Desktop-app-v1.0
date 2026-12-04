@@ -4,11 +4,12 @@ import { persist } from 'zustand/middleware';
 import type { SupportedLanguage } from '../i18n';
 import { isRtl } from '../i18n';
 
-export type Theme = 'light' | 'dark' | 'cinematic';
+export type Theme = 'light' | 'dark' | 'cinematic' | 'ultra-cinematic';
 export type Density = 'comfortable' | 'compact' | 'touch';
 export type CinematicBgPreset = 'supermarket' | 'midnight' | 'minimal';
 export type AnimationSpeed = 'off' | 'slow' | 'normal';
 export type AccentPreset = 'emerald' | 'blue' | 'gold' | 'cyan' | 'violet';
+export type GraphicsQuality = 'low' | 'balanced' | 'high' | 'ultra';
 
 const ACCENT_HEX: Record<AccentPreset, { primary: string; hover: string; glow: string }> = {
   emerald: { primary: '#10B981', hover: '#059669', glow: 'rgba(16, 185, 129, 0.38)' },
@@ -31,6 +32,7 @@ interface UiState {
   animationSpeed: AnimationSpeed;
   enableAnimations: boolean;
   accentColor: AccentPreset;
+  graphicsQuality: GraphicsQuality;
   isLocked: boolean;
 
   setTheme: (t: Theme) => void;
@@ -45,6 +47,7 @@ interface UiState {
   setAnimationSpeed: (s: AnimationSpeed) => void;
   setEnableAnimations: (v: boolean) => void;
   setAccentColor: (a: AccentPreset) => void;
+  setGraphicsQuality: (q: GraphicsQuality) => void;
   resetAppearanceDefaults: () => void;
   lock: () => void;
   unlock: () => void;
@@ -56,18 +59,19 @@ interface UiState {
 export const useUiStore = create<UiState>()(
   persist(
     (set, get) => ({
-      theme: 'cinematic',
+      theme: 'ultra-cinematic',
       density: 'comfortable',
       language: 'en',
       cinematicBg: 'supermarket',
       bgBrightness: 0.88,
       bgBlur: 0,
-      glassOpacity: 0.72,
-      glassBlur: 12,
+      glassOpacity: 0.70,
+      glassBlur: 10,
       enable3dDepth: true,
       animationSpeed: 'slow',
       enableAnimations: true,
       accentColor: 'emerald',
+      graphicsQuality: 'high',
       isLocked: false,
 
       setTheme: (theme) => {
@@ -118,18 +122,31 @@ export const useUiStore = create<UiState>()(
         set({ accentColor });
         get().applyTokens();
       },
+      setGraphicsQuality: (graphicsQuality) => {
+        const preset =
+          graphicsQuality === 'low'
+            ? { glassBlur: 0, enableAnimations: false, animationSpeed: 'off' as AnimationSpeed, enable3dDepth: false }
+            : graphicsQuality === 'balanced'
+            ? { glassBlur: 6, enableAnimations: true, animationSpeed: 'slow' as AnimationSpeed, enable3dDepth: true }
+            : graphicsQuality === 'high'
+            ? { glassBlur: 10, enableAnimations: true, animationSpeed: 'slow' as AnimationSpeed, enable3dDepth: true }
+            : { glassBlur: 14, enableAnimations: true, animationSpeed: 'normal' as AnimationSpeed, enable3dDepth: true };
+        set({ graphicsQuality, ...preset });
+        get().applyTokens();
+      },
       resetAppearanceDefaults: () => {
         set({
-          theme: 'cinematic',
+          theme: 'ultra-cinematic',
           cinematicBg: 'supermarket',
           bgBrightness: 0.88,
           bgBlur: 0,
-          glassOpacity: 0.72,
-          glassBlur: 12,
+          glassOpacity: 0.70,
+          glassBlur: 10,
           enable3dDepth: true,
           animationSpeed: 'slow',
           enableAnimations: true,
           accentColor: 'emerald',
+          graphicsQuality: 'high',
         });
         get().applyTokens();
       },
@@ -154,13 +171,15 @@ export const useUiStore = create<UiState>()(
         const accent = ACCENT_HEX[accentColor] || ACCENT_HEX.emerald;
 
         html.setAttribute('data-theme', theme);
-        html.classList.toggle('dark', theme === 'dark' || theme === 'cinematic');
+        const isDarkLike = theme === 'dark' || theme === 'cinematic' || theme === 'ultra-cinematic';
+        html.classList.toggle('dark', isDarkLike);
         html.setAttribute('data-density', density);
         html.setAttribute('lang', language);
         html.setAttribute('dir', isRtl(language) ? 'rtl' : 'ltr');
         html.setAttribute('data-motion', !enableAnimations || animationSpeed === 'off' ? 'reduced' : animationSpeed);
         html.setAttribute('data-depth', enable3dDepth ? 'on' : 'off');
         html.setAttribute('data-accent', accentColor);
+        html.setAttribute('data-graphics', get().graphicsQuality || 'high');
 
         html.style.setProperty('--cinematic-brightness', String(bgBrightness));
         html.style.setProperty('--cinematic-bg-blur', `${bgBlur}px`);
@@ -172,7 +191,32 @@ export const useUiStore = create<UiState>()(
       },
     }),
     {
-      name: 'zia-ui-prefs',
+      name: 'zia-ui-prefs-v3',
+      version: 3,
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          setTimeout(() => state.applyTokens(), 0);
+        }
+      },
+      migrate: (persisted: any, version: number) => {
+        if (!persisted || version < 3) {
+          return {
+            ...persisted,
+            theme: 'ultra-cinematic',
+            cinematicBg: 'supermarket',
+            bgBrightness: 0.88,
+            bgBlur: 0,
+            glassOpacity: 0.70,
+            glassBlur: 10,
+            enable3dDepth: true,
+            animationSpeed: 'slow',
+            enableAnimations: true,
+            accentColor: persisted?.accentColor || 'emerald',
+            graphicsQuality: 'high',
+          };
+        }
+        return persisted;
+      },
       partialize: (s) => ({
         theme: s.theme,
         density: s.density,
@@ -186,6 +230,7 @@ export const useUiStore = create<UiState>()(
         animationSpeed: s.animationSpeed,
         enableAnimations: s.enableAnimations,
         accentColor: s.accentColor,
+        graphicsQuality: s.graphicsQuality,
       }),
     }
   )

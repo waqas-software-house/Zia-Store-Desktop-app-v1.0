@@ -34,7 +34,7 @@ export const ProductImage3D: React.FC<ProductImage3DProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`relative overflow-hidden shrink-0 flex items-center justify-center bg-white dark:bg-white/95 border border-slate-200/90 dark:border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_4px_12px_-3px_rgba(15,23,42,0.22)] group-hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_20px_-5px_rgba(16,185,129,0.3)] transition-all duration-200 ${SIZE_CLASSES[size]} ${className}`}
+      className={`product-card-img-frame relative overflow-hidden shrink-0 flex items-center justify-center bg-white dark:bg-white/95 border border-slate-200/90 dark:border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_4px_12px_-3px_rgba(15,23,42,0.22)] group-hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_20px_-5px_rgba(16,185,129,0.3)] transition-all duration-200 ${SIZE_CLASSES[size]} ${className}`}
     >
       {/* Subtle 3D specular gloss overlay */}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-white/25 z-10" />
