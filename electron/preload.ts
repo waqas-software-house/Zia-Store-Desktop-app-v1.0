@@ -311,6 +311,30 @@ export const api = {
       return () => ipcRenderer.removeListener('menu:action', listener);
     },
   },
+
+  // ── Enterprise ERP Modules ───────────────────────────────────────────────
+  erp: {
+    getDashboardSummary:     () => invoke(IPC_CHANNELS.ERP_DASHBOARD_SUMMARY),
+    getSubcategories:        () => invoke(IPC_CHANNELS.ERP_SUBCATEGORIES_GET_ALL),
+    createSubcategory:       (categoryId: number, name: string, description?: string) => invoke(IPC_CHANNELS.ERP_SUBCATEGORIES_CREATE, categoryId, name, description),
+    getBrands:               () => invoke(IPC_CHANNELS.ERP_BRANDS_GET_ALL),
+    createBrand:             (name: string, description?: string) => invoke(IPC_CHANNELS.ERP_BRANDS_CREATE, name, description),
+    getUnits:                () => invoke(IPC_CHANNELS.ERP_UNITS_GET_ALL),
+    createUnit:              (name: string, shortCode: string) => invoke(IPC_CHANNELS.ERP_UNITS_CREATE, name, shortCode),
+    getStockTransfers:       () => invoke(IPC_CHANNELS.ERP_STOCK_TRANSFERS_GET_ALL),
+    createStockTransfer:     (payload: unknown) => invoke(IPC_CHANNELS.ERP_STOCK_TRANSFERS_CREATE, payload),
+    getDamagedGoods:         () => invoke(IPC_CHANNELS.ERP_DAMAGED_GOODS_GET_ALL),
+    createDamagedGood:       (payload: unknown) => invoke(IPC_CHANNELS.ERP_DAMAGED_GOODS_CREATE, payload),
+    getPromotions:           () => invoke(IPC_CHANNELS.ERP_PROMOTIONS_GET_ALL),
+    savePromotion:           (payload: unknown) => invoke(IPC_CHANNELS.ERP_PROMOTIONS_SAVE, payload),
+    togglePromotion:         (id: number, isActive: boolean) => invoke(IPC_CHANNELS.ERP_PROMOTIONS_TOGGLE, id, isActive),
+    deletePromotion:         (id: number) => invoke(IPC_CHANNELS.ERP_PROMOTIONS_DELETE, id),
+    getLoyaltyHistory:       (customerId?: number) => invoke(IPC_CHANNELS.ERP_LOYALTY_GET_HISTORY, customerId),
+    adjustLoyaltyPoints:     (payload: unknown) => invoke(IPC_CHANNELS.ERP_LOYALTY_ADJUST, payload),
+    updateInvoiceMeta:       (id: number, payload: unknown) => invoke(IPC_CHANNELS.ERP_INVOICE_UPDATE_META, id, payload),
+    getInvoicePaymentHistory:(invoiceId: number) => invoke(IPC_CHANNELS.ERP_INVOICE_PAYMENT_HISTORY, invoiceId),
+    exportPdf:               (html: string, defaultFilename?: string) => invoke(IPC_CHANNELS.ERP_EXPORT_PDF, html, defaultFilename),
+  },
 };
 
 export const electronAPI = {

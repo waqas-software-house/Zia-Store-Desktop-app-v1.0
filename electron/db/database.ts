@@ -384,6 +384,9 @@ function runMigrations(db: SqlDatabase, _dbPath: string) {
     { table: 'invoices', col: 'cash_received', def: 'INTEGER DEFAULT 0' },
     { table: 'invoices', col: 'change_returned', def: 'INTEGER DEFAULT 0' },
     { table: 'invoices', col: 'payment_method', def: "TEXT DEFAULT 'cash'" },
+    { table: 'customers', col: 'loyalty_points', def: 'INTEGER DEFAULT 0' },
+    { table: 'products', col: 'subcategory_id', def: 'INTEGER' },
+    { table: 'products', col: 'wholesale_price_minor', def: 'INTEGER DEFAULT 0' },
   ];
   for (const c of criticalColumns) {
     safeAddColumn(c.table, c.col, c.def);

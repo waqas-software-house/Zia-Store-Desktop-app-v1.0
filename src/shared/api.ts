@@ -1596,6 +1596,123 @@ export const appApi = {
       return { ok: true, data: { total: 0, withImages: 0, missingCount: 0, missingProducts: [] } };
     },
   },
+
+  // --- ENTERPRISE ERP MODULES ---
+  erp: {
+    async getDashboardSummary(): Promise<IpcResult<any>> {
+      if ((window as any).api?.erp?.getDashboardSummary) {
+        return (window as any).api.erp.getDashboardSummary();
+      }
+      return { ok: false, error: 'Desktop database unavailable' };
+    },
+    async getSubcategories(): Promise<IpcResult<any[]>> {
+      if ((window as any).api?.erp?.getSubcategories) return (window as any).api.erp.getSubcategories();
+      return { ok: true, data: getStorage<any[]>('subcategories', []) };
+    },
+    async createSubcategory(categoryId: number, name: string, description?: string): Promise<IpcResult<any>> {
+      if ((window as any).api?.erp?.createSubcategory) return (window as any).api.erp.createSubcategory(categoryId, name, description);
+      const list = getStorage<any[]>('subcategories', []);
+      const rec = { id: Date.now(), category_id: categoryId, name, description };
+      setStorage('subcategories', [...list, rec]);
+      return { ok: true, data: rec };
+    },
+    async getBrands(): Promise<IpcResult<any[]>> {
+      if ((window as any).api?.erp?.getBrands) return (window as any).api.erp.getBrands();
+      return { ok: true, data: getStorage<any[]>('brands', []) };
+    },
+    async createBrand(name: string, description?: string): Promise<IpcResult<any>> {
+      if ((window as any).api?.erp?.createBrand) return (window as any).api.erp.createBrand(name, description);
+      const list = getStorage<any[]>('brands', []);
+      const rec = { id: Date.now(), name, description };
+      setStorage('brands', [...list, rec]);
+      return { ok: true, data: rec };
+    },
+    async getUnits(): Promise<IpcResult<any[]>> {
+      if ((window as any).api?.erp?.getUnits) return (window as any).api.erp.getUnits();
+      return { ok: true, data: getStorage<any[]>('units', [{ id: 1, name: 'Piece', short_code: 'pcs' }, { id: 2, name: 'Kilogram', short_code: 'kg' }]) };
+    },
+    async createUnit(name: string, shortCode: string): Promise<IpcResult<any>> {
+      if ((window as any).api?.erp?.createUnit) return (window as any).api.erp.createUnit(name, shortCode);
+      const list = getStorage<any[]>('units', []);
+      const rec = { id: Date.now(), name, short_code: shortCode };
+      setStorage('units', [...list, rec]);
+      return { ok: true, data: rec };
+    },
+    async getStockTransfers(): Promise<IpcResult<any[]>> {
+      if ((window as any).api?.erp?.getStockTransfers) return (window as any).api.erp.getStockTransfers();
+      return { ok: true, data: getStorage<any[]>('stock_transfers', []) };
+    },
+    async createStockTransfer(payload: any): Promise<IpcResult<any>> {
+      if ((window as any).api?.erp?.createStockTransfer) return (window as any).api.erp.createStockTransfer(payload);
+      const list = getStorage<any[]>('stock_transfers', []);
+      const rec = { id: Date.now(), transfer_no: `TRF-${Date.now().toString().slice(-6)}`, ...payload, created_at: new Date().toISOString() };
+      setStorage('stock_transfers', [rec, ...list]);
+      return { ok: true, data: rec };
+    },
+    async getDamagedGoods(): Promise<IpcResult<any[]>> {
+      if ((window as any).api?.erp?.getDamagedGoods) return (window as any).api.erp.getDamagedGoods();
+      return { ok: true, data: getStorage<any[]>('damaged_goods', []) };
+    },
+    async createDamagedGood(payload: any): Promise<IpcResult<any>> {
+      if ((window as any).api?.erp?.createDamagedGood) return (window as any).api.erp.createDamagedGood(payload);
+      const list = getStorage<any[]>('damaged_goods', []);
+      const rec = { id: Date.now(), ...payload, created_at: new Date().toISOString() };
+      setStorage('damaged_goods', [rec, ...list]);
+      return { ok: true, data: rec };
+    },
+    async getPromotions(): Promise<IpcResult<any[]>> {
+      if ((window as any).api?.erp?.getPromotions) return (window as any).api.erp.getPromotions();
+      return { ok: true, data: getStorage<any[]>('promotions', []) };
+    },
+    async savePromotion(payload: any): Promise<IpcResult<any>> {
+      if ((window as any).api?.erp?.savePromotion) return (window as any).api.erp.savePromotion(payload);
+      const list = getStorage<any[]>('promotions', []);
+      const rec = { id: payload.id || Date.now(), ...payload, is_active: payload.isActive === false ? 0 : 1 };
+      setStorage('promotions', payload.id ? list.map((p: any) => p.id === payload.id ? rec : p) : [rec, ...list]);
+      return { ok: true, data: rec };
+    },
+    async togglePromotion(id: number, isActive: boolean): Promise<IpcResult<any>> {
+      if ((window as any).api?.erp?.togglePromotion) return (window as any).api.erp.togglePromotion(id, isActive);
+      const list = getStorage<any[]>('promotions', []);
+      setStorage('promotions', list.map((p: any) => p.id === id ? { ...p, is_active: isActive ? 1 : 0 } : p));
+      return { ok: true, data: { id, isActive } };
+    },
+    async deletePromotion(id: number): Promise<IpcResult<any>> {
+      if ((window as any).api?.erp?.deletePromotion) return (window as any).api.erp.deletePromotion(id);
+      const list = getStorage<any[]>('promotions', []);
+      setStorage('promotions', list.filter((p: any) => p.id !== id));
+      return { ok: true, data: { id } };
+    },
+    async getLoyaltyHistory(customerId?: number): Promise<IpcResult<any[]>> {
+      if ((window as any).api?.erp?.getLoyaltyHistory) return (window as any).api.erp.getLoyaltyHistory(customerId);
+      return { ok: true, data: [] };
+    },
+    async adjustLoyaltyPoints(payload: any): Promise<IpcResult<any>> {
+      if ((window as any).api?.erp?.adjustLoyaltyPoints) return (window as any).api.erp.adjustLoyaltyPoints(payload);
+      return { ok: true, data: { balanceAfter: Math.max(0, payload.pointsDelta || 0) } };
+    },
+    async updateInvoiceMeta(id: number, payload: any): Promise<IpcResult<any>> {
+      if ((window as any).api?.erp?.updateInvoiceMeta) return (window as any).api.erp.updateInvoiceMeta(id, payload);
+      return { ok: true, data: { id, updated: true } };
+    },
+    async getInvoicePaymentHistory(invoiceId: number): Promise<IpcResult<any[]>> {
+      if ((window as any).api?.erp?.getInvoicePaymentHistory) return (window as any).api.erp.getInvoicePaymentHistory(invoiceId);
+      return { ok: true, data: [] };
+    },
+    async exportPdf(html: string, defaultFilename?: string): Promise<IpcResult<any>> {
+      if ((window as any).api?.erp?.exportPdf) return (window as any).api.erp.exportPdf(html, defaultFilename);
+      // Browser fallback: print dialog where user can Save as PDF
+      const w = window.open('', '_blank', 'width=900,height=1000');
+      if (w) {
+        w.document.open();
+        w.document.write(html);
+        w.document.close();
+        setTimeout(() => { w.focus(); w.print(); }, 250);
+        return { ok: true, data: { canceled: false } };
+      }
+      return { ok: false, error: 'Unable to open print window' };
+    },
+  },
 };
 
 export const api = appApi;

@@ -1,5 +1,6 @@
 // electron/ipc/handlers.ts — Typed, Zod-validated IPC handlers with permission guards
-import { ipcMain } from 'electron';
+import { ipcMain, BrowserWindow, dialog } from 'electron';
+import fs from 'fs';
 import log from 'electron-log';
 import { getDb } from '../db/database';
 import { seedDemoData } from '../db/seed';
@@ -1915,6 +1916,440 @@ export function registerIpcHandlers() {
       };
     } catch (err: any) {
       return { ok: false, error: err?.message || String(err) };
+    }
+  });
+
+  // ==========================================================================
+  // ENTERPRISE ERP MODULES (Dashboard, Catalog Meta, Transfers, Damaged, Promos, Loyalty, PDF)
+  // ==========================================================================
+  handle(IPC_CHANNELS.ERP_DASHBOARD_SUMMARY, () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const monthStart = `${today.slice(0, 7)}-01`;
+
+    const todaySales = db.prepare(`
+      SELECT
+        COUNT(*) AS invoice_count,
+        COALESCE(SUM(grand_total_minor), 0) AS revenue_minor,
+        COALESCE(SUM(paid_minor), 0) AS collected_minor,
+        COALESCE(SUM(balance_minor), 0) AS credit_minor,
+        COALESCE(SUM(discount_minor), 0) AS discount_minor
+      FROM invoices
+      WHERE status = 'completed' AND deleted_at IS NULL AND date(date) = ?
+    `).get(today) as any;
+
+    const todayCogs = db.prepare(`
+      SELECT COALESCE(SUM(ii.qty * COALESCE(ii.cost_minor, p.cost_minor, 0)), 0) AS cogs_minor
+      FROM invoice_items ii
+      JOIN invoices i ON i.id = ii.invoice_id
+      LEFT JOIN products p ON p.id = ii.product_id
+      WHERE i.status = 'completed' AND i.deleted_at IS NULL AND date(i.date) = ?
+    `).get(today) as any;
+
+    const monthSales = db.prepare(`
+      SELECT
+        COUNT(*) AS invoice_count,
+        COALESCE(SUM(grand_total_minor), 0) AS revenue_minor,
+        COALESCE(SUM(paid_minor), 0) AS collected_minor
+      FROM invoices
+      WHERE status = 'completed' AND deleted_at IS NULL AND date(date) >= ?
+    `).get(monthStart) as any;
+
+    const monthCogs = db.prepare(`
+      SELECT COALESCE(SUM(ii.qty * COALESCE(ii.cost_minor, p.cost_minor, 0)), 0) AS cogs_minor
+      FROM invoice_items ii
+      JOIN invoices i ON i.id = ii.invoice_id
+      LEFT JOIN products p ON p.id = ii.product_id
+      WHERE i.status = 'completed' AND i.deleted_at IS NULL AND date(i.date) >= ?
+    `).get(monthStart) as any;
+
+    let todayExpensesMinor = 0;
+    let monthExpensesMinor = 0;
+    try {
+      const te = db.prepare(`SELECT COALESCE(SUM(amount_minor), 0) AS total FROM expenses WHERE date(expense_date) = ?`).get(today) as any;
+      const me = db.prepare(`SELECT COALESCE(SUM(amount_minor), 0) AS total FROM expenses WHERE date(expense_date) >= ?`).get(monthStart) as any;
+      todayExpensesMinor = te?.total ?? 0;
+      monthExpensesMinor = me?.total ?? 0;
+    } catch { /* expenses table fallback */ }
+
+    const lowStock = db.prepare(`
+      SELECT id, sku, name, current_stock, reorder_level, sale_price_minor
+      FROM products
+      WHERE is_active = 1 AND deleted_at IS NULL AND track_stock = 1 AND current_stock <= reorder_level
+      ORDER BY current_stock ASC
+      LIMIT 15
+    `).all();
+
+    const nearExpiry = db.prepare(`
+      SELECT sb.id, sb.batch_no, sb.expiry_date, sb.qty, p.name AS product_name, p.sku
+      FROM stock_batches sb
+      JOIN products p ON p.id = sb.product_id
+      WHERE sb.deleted_at IS NULL AND sb.qty > 0 AND sb.expiry_date IS NOT NULL
+        AND date(sb.expiry_date) <= date('now', '+45 days')
+      ORDER BY sb.expiry_date ASC
+      LIMIT 15
+    `).all();
+
+    const receivables = db.prepare(`
+      SELECT COALESCE(SUM(current_balance_minor), 0) AS total FROM customers WHERE is_active = 1 AND current_balance_minor > 0
+    `).get() as any;
+
+    const payables = db.prepare(`
+      SELECT COALESCE(SUM(current_balance_minor), 0) AS total FROM suppliers WHERE is_active = 1 AND current_balance_minor > 0
+    `).get() as any;
+
+    const trend14 = db.prepare(`
+      SELECT
+        date(i.date) AS day,
+        COUNT(DISTINCT i.id) AS invoices,
+        COALESCE(SUM(i.grand_total_minor), 0) AS revenue_minor
+      FROM invoices i
+      WHERE i.status = 'completed' AND i.deleted_at IS NULL AND date(i.date) >= date('now', '-13 days')
+      GROUP BY date(i.date)
+      ORDER BY day ASC
+    `).all();
+
+    const paymentSplit = db.prepare(`
+      SELECT
+        COALESCE(payment_method, payment_type, 'cash') AS method,
+        COUNT(*) AS count,
+        COALESCE(SUM(grand_total_minor), 0) AS total_minor
+      FROM invoices
+      WHERE status = 'completed' AND deleted_at IS NULL AND date(date) >= ?
+      GROUP BY COALESCE(payment_method, payment_type, 'cash')
+    `).all(monthStart);
+
+    const topProducts = db.prepare(`
+      SELECT
+        p.id, p.name, p.sku,
+        COALESCE(SUM(ii.qty), 0) AS qty_sold,
+        COALESCE(SUM(ii.line_total_minor), 0) AS revenue_minor,
+        COALESCE(SUM(ii.line_total_minor - ii.qty * COALESCE(ii.cost_minor, p.cost_minor, 0)), 0) AS profit_minor
+      FROM invoice_items ii
+      JOIN invoices i ON i.id = ii.invoice_id
+      JOIN products p ON p.id = ii.product_id
+      WHERE i.status = 'completed' AND i.deleted_at IS NULL AND date(i.date) >= ?
+      GROUP BY p.id
+      ORDER BY revenue_minor DESC
+      LIMIT 8
+    `).all(monthStart);
+
+    const recentInvoices = db.prepare(`
+      SELECT id, invoice_no, date, customer_name, grand_total_minor, paid_minor, balance_minor, payment_type, status
+      FROM invoices
+      WHERE deleted_at IS NULL
+      ORDER BY id DESC
+      LIMIT 8
+    `).all();
+
+    const totalProducts = (db.prepare(`SELECT COUNT(*) AS cnt FROM products WHERE is_active = 1 AND deleted_at IS NULL`).get() as any)?.cnt ?? 0;
+    const totalCustomers = (db.prepare(`SELECT COUNT(*) AS cnt FROM customers WHERE is_active = 1 AND deleted_at IS NULL`).get() as any)?.cnt ?? 0;
+
+    const todayGrossProfitMinor = (todaySales?.revenue_minor ?? 0) - (todayCogs?.cogs_minor ?? 0);
+    const todayNetProfitMinor = todayGrossProfitMinor - todayExpensesMinor;
+    const monthGrossProfitMinor = (monthSales?.revenue_minor ?? 0) - (monthCogs?.cogs_minor ?? 0);
+    const monthNetProfitMinor = monthGrossProfitMinor - monthExpensesMinor;
+
+    return {
+      today: {
+        invoiceCount: todaySales?.invoice_count ?? 0,
+        revenueMinor: todaySales?.revenue_minor ?? 0,
+        collectedMinor: todaySales?.collected_minor ?? 0,
+        creditMinor: todaySales?.credit_minor ?? 0,
+        cogsMinor: todayCogs?.cogs_minor ?? 0,
+        grossProfitMinor: todayGrossProfitMinor,
+        expensesMinor: todayExpensesMinor,
+        netProfitMinor: todayNetProfitMinor,
+      },
+      month: {
+        invoiceCount: monthSales?.invoice_count ?? 0,
+        revenueMinor: monthSales?.revenue_minor ?? 0,
+        collectedMinor: monthSales?.collected_minor ?? 0,
+        cogsMinor: monthCogs?.cogs_minor ?? 0,
+        grossProfitMinor: monthGrossProfitMinor,
+        expensesMinor: monthExpensesMinor,
+        netProfitMinor: monthNetProfitMinor,
+      },
+      receivablesMinor: receivables?.total ?? 0,
+      payablesMinor: payables?.total ?? 0,
+      totalProducts,
+      totalCustomers,
+      lowStock,
+      nearExpiry,
+      trend14,
+      paymentSplit,
+      topProducts,
+      recentInvoices,
+    };
+  });
+
+  // Subcategories
+  handle(IPC_CHANNELS.ERP_SUBCATEGORIES_GET_ALL, () => {
+    return db.prepare(`
+      SELECT s.*, c.name AS category_name
+      FROM subcategories s
+      LEFT JOIN categories c ON c.id = s.category_id
+      WHERE s.is_active = 1
+      ORDER BY c.name, s.name
+    `).all();
+  });
+
+  handle(IPC_CHANNELS.ERP_SUBCATEGORIES_CREATE, (_ev, categoryId: number, name: string, description?: string) => {
+    const clean = String(name || '').trim();
+    if (!clean) throw new Error('Subcategory name is required');
+    const res = db.prepare(`INSERT INTO subcategories (category_id, name, description) VALUES (?, ?, ?)`).run(categoryId, clean, description || null);
+    return { id: Number(res.lastInsertRowid), categoryId, name: clean, description: description || null };
+  });
+
+  // Brands
+  handle(IPC_CHANNELS.ERP_BRANDS_GET_ALL, () => {
+    return db.prepare(`SELECT * FROM brands WHERE deleted_at IS NULL ORDER BY name ASC`).all();
+  });
+
+  handle(IPC_CHANNELS.ERP_BRANDS_CREATE, (_ev, name: string, description?: string) => {
+    const clean = String(name || '').trim();
+    if (!clean) throw new Error('Brand name is required');
+    const res = db.prepare(`INSERT INTO brands (name, description) VALUES (?, ?)`).run(clean, description || null);
+    return { id: Number(res.lastInsertRowid), name: clean, description: description || null };
+  });
+
+  // Units
+  handle(IPC_CHANNELS.ERP_UNITS_GET_ALL, () => {
+    return db.prepare(`SELECT * FROM units ORDER BY name ASC`).all();
+  });
+
+  handle(IPC_CHANNELS.ERP_UNITS_CREATE, (_ev, name: string, shortCode: string) => {
+    const cleanName = String(name || '').trim();
+    const cleanCode = String(shortCode || '').trim();
+    if (!cleanName || !cleanCode) throw new Error('Unit name and short code are required');
+    const res = db.prepare(`INSERT INTO units (name, short_code) VALUES (?, ?)`).run(cleanName, cleanCode);
+    return { id: Number(res.lastInsertRowid), name: cleanName, short_code: cleanCode };
+  });
+
+  // Stock Transfers
+  handle(IPC_CHANNELS.ERP_STOCK_TRANSFERS_GET_ALL, () => {
+    return db.prepare(`SELECT * FROM stock_transfers ORDER BY id DESC LIMIT 200`).all();
+  });
+
+  handle(IPC_CHANNELS.ERP_STOCK_TRANSFERS_CREATE, (_ev, payload: any) => {
+    const product = db.prepare(`SELECT id, name, current_stock, cost_minor FROM products WHERE id = ?`).get(payload.productId) as any;
+    if (!product) throw new Error('Product not found');
+    const qty = Number(payload.qty || 0);
+    if (qty <= 0) throw new Error('Transfer quantity must be greater than zero');
+    const transferNo = `TRF-${Date.now().toString().slice(-6)}`;
+    const fromLoc = String(payload.fromLocation || 'Main Store').trim();
+    const toLoc = String(payload.toLocation || '').trim();
+    if (!toLoc) throw new Error('Destination location is required');
+
+    const runTxn = db.transaction(() => {
+      const res = db.prepare(`
+        INSERT INTO stock_transfers (transfer_no, product_id, product_name, from_location, to_location, qty, status, notes)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(transferNo, product.id, product.name, fromLoc, toLoc, qty, payload.status || 'completed', payload.notes || null);
+
+      if (payload.deductFromMain) {
+        stockService.adjust({
+          productId: product.id,
+          qtyChange: -qty,
+          type: 'transfer',
+          costMinor: product.cost_minor || 0,
+          refType: 'stock_transfer',
+          refId: transferNo,
+          notes: `Transfer ${fromLoc} -> ${toLoc}: ${payload.notes || ''}`,
+          allowNegativeStock: false,
+        });
+      }
+      return Number(res.lastInsertRowid);
+    });
+
+    const id = runTxn();
+    return { id, transferNo };
+  });
+
+  // Damaged / Shrinkage Goods
+  handle(IPC_CHANNELS.ERP_DAMAGED_GOODS_GET_ALL, () => {
+    return db.prepare(`SELECT * FROM damaged_goods ORDER BY id DESC LIMIT 200`).all();
+  });
+
+  handle(IPC_CHANNELS.ERP_DAMAGED_GOODS_CREATE, (_ev, payload: any) => {
+    const product = db.prepare(`SELECT id, name, cost_minor, current_stock FROM products WHERE id = ?`).get(payload.productId) as any;
+    if (!product) throw new Error('Product not found');
+    const qty = Number(payload.qty || 0);
+    if (qty <= 0) throw new Error('Damaged quantity must be greater than zero');
+    const costMinor = payload.costMinor ?? product.cost_minor ?? 0;
+    const totalLossMinor = Math.round(costMinor * qty);
+    const reason = payload.reason || 'damaged';
+
+    const runTxn = db.transaction(() => {
+      const res = db.prepare(`
+        INSERT INTO damaged_goods (product_id, product_name, batch_no, qty, cost_minor, total_loss_minor, reason, notes, recorded_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        product.id,
+        product.name,
+        payload.batchNo || null,
+        qty,
+        costMinor,
+        totalLossMinor,
+        reason,
+        payload.notes || null,
+        payload.recordedBy || 'Admin'
+      );
+
+      stockService.adjust({
+        productId: product.id,
+        qtyChange: -qty,
+        type: 'damage',
+        costMinor,
+        refType: 'damaged_goods',
+        refId: String(res.lastInsertRowid),
+        notes: `${reason.toUpperCase()}: ${payload.notes || 'Shrinkage write-off'}`,
+        allowNegativeStock: true,
+      });
+
+      return Number(res.lastInsertRowid);
+    });
+
+    const id = runTxn();
+    return { id, totalLossMinor };
+  });
+
+  // Promotions
+  handle(IPC_CHANNELS.ERP_PROMOTIONS_GET_ALL, () => {
+    return db.prepare(`
+      SELECT pr.*, c.name AS category_name, p.name AS product_name
+      FROM promotions pr
+      LEFT JOIN categories c ON c.id = pr.category_id
+      LEFT JOIN products p ON p.id = pr.product_id
+      ORDER BY pr.is_active DESC, pr.id DESC
+    `).all();
+  });
+
+  handle(IPC_CHANNELS.ERP_PROMOTIONS_SAVE, (_ev, payload: any) => {
+    const name = String(payload.name || '').trim();
+    if (!name) throw new Error('Promotion name is required');
+    if (payload.id) {
+      db.prepare(`
+        UPDATE promotions
+        SET name = ?, promo_type = ?, discount_value = ?, min_qty = ?, free_qty = ?,
+            category_id = ?, product_id = ?, start_date = ?, end_date = ?, is_active = ?, description = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).run(
+        name, payload.promoType || 'percentage', Number(payload.discountValue || 0),
+        Number(payload.minQty || 1), Number(payload.freeQty || 0),
+        payload.categoryId || null, payload.productId || null,
+        payload.startDate || null, payload.endDate || null,
+        payload.isActive === false ? 0 : 1, payload.description || null, payload.id
+      );
+      return { id: payload.id };
+    } else {
+      const res = db.prepare(`
+        INSERT INTO promotions (name, promo_type, discount_value, min_qty, free_qty, category_id, product_id, start_date, end_date, is_active, description)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        name, payload.promoType || 'percentage', Number(payload.discountValue || 0),
+        Number(payload.minQty || 1), Number(payload.freeQty || 0),
+        payload.categoryId || null, payload.productId || null,
+        payload.startDate || null, payload.endDate || null,
+        payload.isActive === false ? 0 : 1, payload.description || null
+      );
+      return { id: Number(res.lastInsertRowid) };
+    }
+  });
+
+  handle(IPC_CHANNELS.ERP_PROMOTIONS_TOGGLE, (_ev, id: number, isActive: boolean) => {
+    db.prepare(`UPDATE promotions SET is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).run(isActive ? 1 : 0, id);
+    return { id, isActive };
+  });
+
+  handle(IPC_CHANNELS.ERP_PROMOTIONS_DELETE, (_ev, id: number) => {
+    db.prepare(`DELETE FROM promotions WHERE id = ?`).run(id);
+    return { id };
+  });
+
+  // Customer Loyalty Points
+  handle(IPC_CHANNELS.ERP_LOYALTY_GET_HISTORY, (_ev, customerId?: number) => {
+    if (customerId) {
+      return db.prepare(`
+        SELECT t.*, c.name AS customer_name
+        FROM customer_loyalty_txns t
+        JOIN customers c ON c.id = t.customer_id
+        WHERE t.customer_id = ?
+        ORDER BY t.id DESC LIMIT 100
+      `).all(customerId);
+    }
+    return db.prepare(`
+      SELECT t.*, c.name AS customer_name
+      FROM customer_loyalty_txns t
+      JOIN customers c ON c.id = t.customer_id
+      ORDER BY t.id DESC LIMIT 150
+    `).all();
+  });
+
+  handle(IPC_CHANNELS.ERP_LOYALTY_ADJUST, (_ev, payload: any) => {
+    const customer = db.prepare(`SELECT id, name, COALESCE(loyalty_points, 0) AS loyalty_points FROM customers WHERE id = ?`).get(payload.customerId) as any;
+    if (!customer) throw new Error('Customer not found');
+    const delta = Math.round(Number(payload.pointsDelta || 0));
+    if (delta === 0) throw new Error('Points change must be non-zero');
+    const nextBalance = Math.max(0, (customer.loyalty_points || 0) + delta);
+
+    const runTxn = db.transaction(() => {
+      db.prepare(`UPDATE customers SET loyalty_points = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).run(nextBalance, customer.id);
+      const res = db.prepare(`
+        INSERT INTO customer_loyalty_txns (customer_id, invoice_id, points_delta, balance_after, txn_type, notes)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).run(customer.id, payload.invoiceId || null, delta, nextBalance, payload.txnType || (delta > 0 ? 'earn' : 'redeem'), payload.notes || null);
+      return Number(res.lastInsertRowid);
+    });
+
+    const id = runTxn();
+    return { id, balanceAfter: nextBalance };
+  });
+
+  // Invoice Edit Meta & Payment History
+  handle(IPC_CHANNELS.ERP_INVOICE_UPDATE_META, (_ev, id: number, payload: any) => {
+    const existing = db.prepare(`SELECT id, invoice_no FROM invoices WHERE id = ?`).get(id) as any;
+    if (!existing) throw new Error('Invoice not found');
+    db.prepare(`
+      UPDATE invoices
+      SET customer_name = COALESCE(?, customer_name),
+          notes = COALESCE(?, notes),
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).run(payload.customerName ?? null, payload.notes ?? null, id);
+    return { id, updated: true };
+  });
+
+  handle(IPC_CHANNELS.ERP_INVOICE_PAYMENT_HISTORY, (_ev, invoiceId: number) => {
+    return db.prepare(`SELECT * FROM payments WHERE invoice_id = ? ORDER BY id DESC`).all(invoiceId);
+  });
+
+  // Native PDF Export via hidden Electron BrowserWindow
+  handle(IPC_CHANNELS.ERP_EXPORT_PDF, async (_ev, html: string, defaultFilename?: string) => {
+    const { filePath, canceled } = await dialog.showSaveDialog({
+      title: 'Export PDF',
+      defaultPath: defaultFilename || `ZiaStore_${Date.now()}.pdf`,
+      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+    });
+    if (canceled || !filePath) return { canceled: true };
+
+    const win = new BrowserWindow({
+      show: false,
+      width: 900,
+      height: 1200,
+      webPreferences: { offscreen: true, contextIsolation: true },
+    });
+    try {
+      await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+      await new Promise((r) => setTimeout(r, 350));
+      const pdfBuffer = await win.webContents.printToPDF({
+        printBackground: true,
+        pageSize: 'A4',
+        margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 },
+      });
+      fs.writeFileSync(filePath, pdfBuffer);
+      return { canceled: false, filePath };
+    } finally {
+      if (!win.isDestroyed()) win.close();
     }
   });
 }

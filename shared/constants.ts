@@ -189,6 +189,28 @@ export const IPC_CHANNELS = {
 
   // Legacy Data Import
   IMPORT_LEGACY_BATCH: 'import:legacyBatch',
+
+  // Enterprise ERP Modules (Dashboard, Subcategories, Brands, Units, Transfers, Damaged, Promos, Loyalty, PDF)
+  ERP_DASHBOARD_SUMMARY: 'erp:dashboardSummary',
+  ERP_SUBCATEGORIES_GET_ALL: 'erp:subcategoriesGetAll',
+  ERP_SUBCATEGORIES_CREATE: 'erp:subcategoriesCreate',
+  ERP_BRANDS_GET_ALL: 'erp:brandsGetAll',
+  ERP_BRANDS_CREATE: 'erp:brandsCreate',
+  ERP_UNITS_GET_ALL: 'erp:unitsGetAll',
+  ERP_UNITS_CREATE: 'erp:unitsCreate',
+  ERP_STOCK_TRANSFERS_GET_ALL: 'erp:stockTransfersGetAll',
+  ERP_STOCK_TRANSFERS_CREATE: 'erp:stockTransfersCreate',
+  ERP_DAMAGED_GOODS_GET_ALL: 'erp:damagedGoodsGetAll',
+  ERP_DAMAGED_GOODS_CREATE: 'erp:damagedGoodsCreate',
+  ERP_PROMOTIONS_GET_ALL: 'erp:promotionsGetAll',
+  ERP_PROMOTIONS_SAVE: 'erp:promotionsSave',
+  ERP_PROMOTIONS_TOGGLE: 'erp:promotionsToggle',
+  ERP_PROMOTIONS_DELETE: 'erp:promotionsDelete',
+  ERP_LOYALTY_GET_HISTORY: 'erp:loyaltyGetHistory',
+  ERP_LOYALTY_ADJUST: 'erp:loyaltyAdjust',
+  ERP_INVOICE_UPDATE_META: 'erp:invoiceUpdateMeta',
+  ERP_INVOICE_PAYMENT_HISTORY: 'erp:invoicePaymentHistory',
+  ERP_EXPORT_PDF: 'erp:exportPdf',
 } as const;
 
 export const KEYBOARD_SHORTCUTS = {

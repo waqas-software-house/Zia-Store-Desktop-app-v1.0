@@ -54,12 +54,21 @@ export class ReportService {
       FROM expenses WHERE date(expense_date) BETWEEN ? AND ?
     `).get(fromDate, toDate) as any;
 
-    const returns = this.db.prepare(`
-      SELECT COALESCE(SUM(total_refund_minor), 0) as total_minor
-      FROM sales_returns WHERE deleted_at IS NULL AND date(created_at) BETWEEN ? AND ?
-    `).get(fromDate, toDate) as any;
+    let returnsMinor = 0;
+    try {
+      const srCols = (this.db.prepare('PRAGMA table_info(sales_returns)').all() as any[]).map((c) => c.name);
+      const amtCol = srCols.includes('refund_minor') ? 'refund_minor' : 'total_refund_minor';
+      const delClause = srCols.includes('deleted_at') ? 'AND deleted_at IS NULL' : '';
+      const returns = this.db.prepare(`
+        SELECT COALESCE(SUM(${amtCol}), 0) as total_minor
+        FROM sales_returns WHERE 1=1 ${delClause} AND date(created_at) BETWEEN ? AND ?
+      `).get(fromDate, toDate) as any;
+      returnsMinor = returns?.total_minor ?? 0;
+    } catch {
+      returnsMinor = 0;
+    }
 
-    const revenueMinor = (sales?.revenue_minor ?? 0) - (returns?.total_minor ?? 0);
+    const revenueMinor = (sales?.revenue_minor ?? 0) - returnsMinor;
     const cogsMinor = sales?.cogs_minor ?? 0;
     const grossProfitMinor = revenueMinor - cogsMinor;
     const operatingExpensesMinor = expenses?.total_minor ?? 0;

@@ -1,5 +1,5 @@
-// src/components/layout/AppShell.tsx — Classic POS Shell matching reference UI
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+// src/components/layout/AppShell.tsx — Enterprise Collapsible Dropdown Navigation Shell + Global Search
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Menu,
   Package,
@@ -28,6 +28,19 @@ import {
   RefreshCw,
   X,
   Sparkles,
+  LayoutDashboard,
+  ChevronDown,
+  Receipt,
+  FileText,
+  RotateCcw,
+  Barcode,
+  Percent,
+  ShieldCheck,
+  Smartphone,
+  Building2,
+  ClipboardCheck,
+  AlertTriangle,
+  Tags,
 } from 'lucide-react';
 import { appApi } from '../../shared/api';
 import { useI18n } from '../../shared/hooks/useI18n';
@@ -56,12 +69,36 @@ interface AppShellProps {
   registerStatus?: 'open' | 'closed';
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   SPOTLIGHT (Ctrl+K command palette)
-   ═══════════════════════════════════════════════════════════════════════════ */
-interface SpotlightAction {
+interface NavSubItem {
+  id: string;
+  nav: string;
+  subMode?: 'pos' | 'history';
   label: string;
   labelUr: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  shortcut?: string;
+}
+
+interface NavGroup {
+  id: string;
+  label: string;
+  labelUr: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  badgeBg: string;
+  defaultNav: string;
+  defaultSubMode?: 'pos' | 'history';
+  children: NavSubItem[];
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GLOBAL SEARCH / SPOTLIGHT (Ctrl+K)
+   ═══════════════════════════════════════════════════════════════════════════ */
+interface SpotlightAction {
+  id: string;
+  category: string;
+  label: string;
+  labelUr: string;
+  shortcut?: string;
   icon: React.ReactNode;
   action: () => void;
 }
@@ -80,32 +117,42 @@ const Spotlight: React.FC<{
     if (open) {
       setQuery('');
       setFocused(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
+      setTimeout(() => inputRef.current?.focus(), 40);
     }
   }, [open]);
 
-  const filtered = query
-    ? actions.filter(
-        (a) =>
-          a.label.toLowerCase().includes(query.toLowerCase()) ||
-          a.labelUr.includes(query)
-      )
-    : actions;
+  const filtered = useMemo(() => {
+    if (!query.trim()) return actions;
+    const q = query.toLowerCase();
+    return actions.filter(
+      (a) =>
+        a.label.toLowerCase().includes(q) ||
+        a.category.toLowerCase().includes(q) ||
+        a.labelUr.includes(query)
+    );
+  }, [actions, query]);
 
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowDown') setFocused((f) => Math.min(f + 1, filtered.length - 1));
-      if (e.key === 'ArrowUp') setFocused((f) => Math.max(f - 1, 0));
-      if (e.key === 'Enter') {
-        filtered[focused]?.action();
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setFocused((f) => Math.min(f + 1, Math.max(0, filtered.length - 1)));
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setFocused((f) => Math.max(f - 1, 0));
+      }
+      if (e.key === 'Enter' && filtered[focused]) {
+        e.preventDefault();
+        filtered[focused].action();
         onClose();
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [open, focused, query, filtered, onClose]);
+  }, [open, focused, filtered, onClose]);
 
   if (!open) return null;
 
@@ -126,22 +173,32 @@ const Spotlight: React.FC<{
           />
           <kbd dir="ltr">Esc</kbd>
         </div>
-        <div className="py-2 max-h-80 overflow-y-auto">
+        <div className="py-2 max-h-96 overflow-y-auto">
           {filtered.length === 0 ? (
             <div className="px-4 py-6 text-center text-[--color-text-faint] text-sm">{t('noData')}</div>
           ) : (
             filtered.map((a, i) => (
               <div
-                key={a.label}
-                className={`spotlight-result ${i === focused ? 'focused' : ''}`}
+                key={a.id}
+                className={`spotlight-result justify-between ${i === focused ? 'focused' : ''}`}
                 onMouseEnter={() => setFocused(i)}
                 onClick={() => {
                   a.action();
                   onClose();
                 }}
               >
-                {a.icon}
-                <span>{language === 'ur' ? a.labelUr : a.label}</span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {a.icon}
+                  <span className="truncate">{language === 'ur' ? a.labelUr : a.label}</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-semibold shrink-0">
+                    {a.category}
+                  </span>
+                </div>
+                {a.shortcut && (
+                  <kbd dir="ltr" className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-mono">
+                    {a.shortcut}
+                  </kbd>
+                )}
               </div>
             ))
           )}
@@ -175,6 +232,12 @@ export const AppShell: React.FC<AppShellProps> = ({
   const ur = language === 'ur';
   const { theme, setTheme, setLanguage, lock } = useUiStore();
   const [railExpanded, setRailExpanded] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
+    pos_sales: true,
+    inventory: false,
+    accounting: false,
+    mart: false,
+  });
   const [spotlightOpen, setSpotlightOpen] = useState(false);
 
   // Sync & Connectivity Detection
@@ -234,7 +297,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     };
   }, [fetchSyncStatus]);
 
-  // Ctrl+K to open spotlight
+  // Ctrl+K to open global search spotlight
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -263,61 +326,188 @@ export const AppShell: React.FC<AppShellProps> = ({
     };
   }, [resetInactivity]);
 
-  // ── Top Horizontal Nav Items (Exact order & labels from reference image) ──
+  // ── Top Quick-Access Horizontal Nav Items ────────────────────────────────
   const topNavItems = [
-    { id: 'stock', label: 'Stock', labelUr: 'اسٹاک', icon: Store, color: 'text-blue-600' },
-    { id: 'sales', label: 'Sales', labelUr: 'سیلز', icon: TrendingUp, color: 'text-rose-600' },
-    { id: 'purchase', label: 'Purchase', labelUr: 'خریداری', icon: Layers, color: 'text-indigo-700' },
-    { id: 'accounts', label: 'Accounts', labelUr: 'کھاتے', icon: BookOpen, color: 'text-blue-700' },
-    { id: 'cash', label: 'Cash', labelUr: 'کیش', icon: Banknote, color: 'text-amber-600' },
-    { id: 'register', label: 'Register', labelUr: 'رجسٹر', icon: Wallet, color: 'text-sky-600' },
-    { id: 'staff', label: 'Staff', labelUr: 'اسٹاف', icon: UserCheck, color: 'text-slate-700 dark:text-slate-300' },
-    { id: 'contact', label: 'Contact Us', labelUr: 'رابطہ', icon: Headphones, color: 'text-rose-700' },
+    { id: 'dashboard', label: 'Dashboard', labelUr: 'ڈیش بورڈ', icon: LayoutDashboard, color: 'text-emerald-600' },
+    { id: 'sales', label: 'POS & Sales', labelUr: 'پی او ایس', icon: TrendingUp, color: 'text-rose-600' },
+    { id: 'stock', label: 'Inventory', labelUr: 'اسٹاک', icon: Store, color: 'text-blue-600' },
+    { id: 'purchase', label: 'Purchases', labelUr: 'خریداری', icon: Layers, color: 'text-indigo-700' },
+    { id: 'accounts', label: 'Accounting', labelUr: 'کھاتے', icon: BookOpen, color: 'text-blue-700' },
+    { id: 'mart', label: 'Mart Hub', labelUr: 'مارٹ مینجمنٹ', icon: Building2, color: 'text-amber-600' },
+    { id: 'reports', label: 'Reports', labelUr: 'رپورٹس', icon: BarChart3, color: 'text-purple-600' },
+    { id: 'settings', label: 'Admin', labelUr: 'انتظامیہ', icon: ShieldCheck, color: 'text-slate-700 dark:text-slate-300' },
   ];
 
-  // ── Left Vertical Circular Icon Rail (Matching reference image) ───────────
-  const railItems = [
-    { id: 'sales', label: 'POS Terminal', labelUr: 'پی او ایس', nav: 'sales', icon: ShoppingCart, badgeBg: 'bg-[#1B254B] text-amber-400' },
-    { id: 'stock', label: 'Stock & Items', labelUr: 'اسٹاک', nav: 'stock', icon: Layers, badgeBg: 'bg-[#DC2626] text-white' },
-    { id: 'customers', label: 'Customers', labelUr: 'گاہک', nav: 'customers', icon: Users, badgeBg: 'bg-[#1D6CE0] text-white' },
-    { id: 'suppliers', label: 'Suppliers', labelUr: 'فراہم کار', nav: 'suppliers', icon: Package, badgeBg: 'bg-[#1E40AF] text-amber-300' },
-    { id: 'staff', label: 'Staff & HR', labelUr: 'اسٹاف', nav: 'staff', icon: UserCheck, badgeBg: 'bg-[#DB2777] text-white' },
-    { id: 'whatsapp', label: 'WhatsApp Hub', labelUr: 'واٹس ایپ', nav: 'whatsapp', icon: MessageCircle, badgeBg: 'bg-[#22C55E] text-white' },
-    { id: 'reports', label: 'Reports', labelUr: 'رپورٹس', nav: 'reports', icon: BarChart3, badgeBg: 'bg-[#E11D48] text-white' },
-    { id: 'purchase', label: 'Purchases', labelUr: 'خریداری', nav: 'purchase', icon: ShoppingBag, badgeBg: 'bg-[#7C3AED] text-white' },
-    { id: 'settings', label: 'Settings', labelUr: 'ترتیبات', nav: 'settings', icon: Settings, badgeBg: 'bg-[#1E3A8A] text-white' },
-    { id: 'print', label: 'Print Manager', labelUr: 'پرنٹر', nav: 'print', icon: Printer, badgeBg: 'bg-[#0284C7] text-white' },
-  ];
+  // ── Collapsible Dropdown Navigation Groups (All ERP Modules & Subpages) ──
+  const navGroups: NavGroup[] = useMemo(() => [
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      labelUr: 'ڈیش بورڈ',
+      icon: LayoutDashboard,
+      badgeBg: 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white',
+      defaultNav: 'dashboard',
+      children: [
+        { id: 'dash-live', nav: 'dashboard', label: 'Executive Overview', labelUr: 'لائیو ڈیش بورڈ', icon: LayoutDashboard, shortcut: 'Alt+D' },
+        { id: 'dash-reports', nav: 'reports', label: 'Live Analytics', labelUr: 'تجزیات', icon: BarChart3 },
+      ],
+    },
+    {
+      id: 'pos_sales',
+      label: 'POS & Invoices',
+      labelUr: 'سیلز اور بلنگ',
+      icon: ShoppingCart,
+      badgeBg: 'bg-[#1B254B] text-amber-400',
+      defaultNav: 'sales',
+      defaultSubMode: 'pos',
+      children: [
+        { id: 'sub-pos', nav: 'sales', subMode: 'pos', label: 'POS Terminal', labelUr: 'پی او ایس ٹرمینل', icon: ShoppingCart, shortcut: 'F1' },
+        { id: 'sub-invoices', nav: 'sales', subMode: 'history', label: 'Invoices & Quotations', labelUr: 'انوائسز اور کوٹیشن', icon: Receipt },
+        { id: 'sub-returns', nav: 'sales', subMode: 'history', label: 'Returns & Exchanges', labelUr: 'واپسی اور تبدیلی', icon: RotateCcw },
+        { id: 'sub-print', nav: 'print', label: 'Print & Thermal Hub', labelUr: 'پرنٹ مینیجر', icon: Printer },
+      ],
+    },
+    {
+      id: 'inventory',
+      label: 'Inventory',
+      labelUr: 'انوینٹری اور اسٹاک',
+      icon: Layers,
+      badgeBg: 'bg-[#DC2626] text-white',
+      defaultNav: 'stock',
+      children: [
+        { id: 'sub-stock', nav: 'stock', label: 'Products & Catalog', labelUr: 'مصنوعات اور کیٹلاگ', icon: Package },
+        { id: 'sub-barcodes', nav: 'barcodes', label: 'Barcode Studio', labelUr: 'بارکوڈ اسٹوڈیو', icon: Barcode },
+        { id: 'sub-rates', nav: 'rates', label: 'Wholesale & Daily Rates', labelUr: 'روزانہ نرخ نامہ', icon: Tags },
+      ],
+    },
+    {
+      id: 'purchases',
+      label: 'Purchases',
+      labelUr: 'خریداری',
+      icon: ShoppingBag,
+      badgeBg: 'bg-[#7C3AED] text-white',
+      defaultNav: 'purchase',
+      children: [
+        { id: 'sub-po', nav: 'purchase', label: 'POs & Supplier Invoices', labelUr: 'پرچیز آرڈرز اور بل', icon: FileText },
+        { id: 'sub-suppliers', nav: 'suppliers', label: 'Suppliers & Payables', labelUr: 'فراہم کار اور کھاتے', icon: Package },
+      ],
+    },
+    {
+      id: 'contacts',
+      label: 'Customers & CRM',
+      labelUr: 'گاہک اور رابطے',
+      icon: Users,
+      badgeBg: 'bg-[#1D6CE0] text-white',
+      defaultNav: 'customers',
+      children: [
+        { id: 'sub-customers', nav: 'customers', label: 'Customers & Loyalty', labelUr: 'گاہک اور لائلٹی پوائنٹس', icon: Users },
+        { id: 'sub-whatsapp', nav: 'whatsapp', label: 'WhatsApp Hub', labelUr: 'واٹس ایپ ہب', icon: MessageCircle },
+        { id: 'sub-contact', nav: 'contact', label: 'Support & Contact', labelUr: 'رابطہ اور مدد', icon: Headphones },
+      ],
+    },
+    {
+      id: 'accounting',
+      label: 'Accounting',
+      labelUr: 'اکاؤنٹنگ اور کیش',
+      icon: BookOpen,
+      badgeBg: 'bg-[#0284C7] text-white',
+      defaultNav: 'accounts',
+      children: [
+        { id: 'sub-accounts', nav: 'accounts', label: 'Ledgers, P&L & Balance Sheet', labelUr: 'کھاتے، نفع نقصان اور بیلنس شیٹ', icon: BookOpen },
+        { id: 'sub-cash', nav: 'cash', label: 'Cashbook & Banks', labelUr: 'کیش بک اور بینکس', icon: Banknote },
+        { id: 'sub-register', nav: 'register', label: 'Daily Cash Closing', labelUr: 'رجسٹر اور کلوزنگ', icon: Wallet },
+      ],
+    },
+    {
+      id: 'mart',
+      label: 'Mart Management',
+      labelUr: 'مارٹ مینجمنٹ',
+      icon: Building2,
+      badgeBg: 'bg-gradient-to-br from-amber-500 to-orange-600 text-white',
+      defaultNav: 'mart',
+      children: [
+        { id: 'sub-mart-hub', nav: 'mart', label: 'Promos, Audits & Damaged', labelUr: 'پروموشنز، آڈٹ اور خراب مال', icon: Percent },
+        { id: 'sub-staff', nav: 'staff', label: 'Employees & Payroll', labelUr: 'اسٹاف اور تنخواہیں', icon: UserCheck },
+      ],
+    },
+    {
+      id: 'reports',
+      label: 'Reports',
+      labelUr: 'رپورٹس',
+      icon: BarChart3,
+      badgeBg: 'bg-[#E11D48] text-white',
+      defaultNav: 'reports',
+      children: [
+        { id: 'sub-reports-all', nav: 'reports', label: 'Daily / Weekly / Monthly / Annual', labelUr: 'روزانہ، ہفتہ وار، ماہانہ رپورٹس', icon: BarChart3 },
+      ],
+    },
+    {
+      id: 'admin',
+      label: 'Administration',
+      labelUr: 'انتظامیہ اور ترتیبات',
+      icon: Settings,
+      badgeBg: 'bg-[#1E3A8A] text-white',
+      defaultNav: 'settings',
+      children: [
+        { id: 'sub-settings', nav: 'settings', label: 'Settings, RBAC & Backups', labelUr: 'ترتیبات، رولز اور بیک اپ', icon: Settings },
+        { id: 'sub-scanners', nav: 'scanners', label: 'Hardware & Phone Scanners', labelUr: 'اسکینرز اور ہارڈویئر', icon: Smartphone },
+      ],
+    },
+  ], []);
 
-  const spotlightActions: SpotlightAction[] = [
-    ...railItems.map((item) => ({
-      label: item.label,
-      labelUr: item.labelUr,
-      icon: <item.icon className="w-4 h-4 shrink-0 text-slate-500" />,
-      action: () => {
-        setActiveRail(item.id);
-        setActiveNav(item.nav);
+  const navigateTo = useCallback((nav: string, subMode?: 'pos' | 'history') => {
+    setActiveNav(nav, subMode);
+    setActiveRail(nav);
+  }, [setActiveNav, setActiveRail]);
+
+  const toggleGroup = (groupId: string) => {
+    setExpandedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  };
+
+  const spotlightActions: SpotlightAction[] = useMemo(() => {
+    const items: SpotlightAction[] = [];
+    for (const group of navGroups) {
+      for (const child of group.children) {
+        items.push({
+          id: child.id,
+          category: ur ? group.labelUr : group.label,
+          label: child.label,
+          labelUr: child.labelUr,
+          shortcut: child.shortcut,
+          icon: <child.icon className="w-4 h-4 shrink-0 text-slate-500" />,
+          action: () => navigateTo(child.nav, child.subMode),
+        });
+      }
+    }
+    items.push(
+      {
+        id: 'act-lock',
+        category: ur ? 'سیکیورٹی' : 'Security',
+        label: 'Lock Screen',
+        labelUr: 'اسکرین لاک',
+        shortcut: 'Ctrl+L',
+        icon: <Lock className="w-4 h-4 text-red-500" />,
+        action: () => lock(),
       },
-    })),
-    {
-      label: 'Lock Screen',
-      labelUr: 'اسکرین لاک',
-      icon: <Lock className="w-4 h-4 text-red-500" />,
-      action: () => lock(),
-    },
-    {
-      label: `Switch to ${theme === 'light' ? 'Dark' : 'Light'} mode`,
-      labelUr: theme === 'light' ? 'ڈارک موڈ' : 'لائٹ موڈ',
-      icon: theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />,
-      action: () => setTheme(theme === 'light' ? 'dark' : 'light'),
-    },
-    {
-      label: `Language: ${ur ? 'English' : 'اردو'}`,
-      labelUr: 'انگریزی میں تبدیل کریں',
-      icon: <Globe className="w-4 h-4" />,
-      action: () => setLanguage(language === 'en' ? 'ur' : 'en'),
-    },
-  ];
+      {
+        id: 'act-theme',
+        category: ur ? 'ظاہری شکل' : 'Appearance',
+        label: `Switch to ${theme === 'light' ? 'Dark' : 'Light'} mode`,
+        labelUr: theme === 'light' ? 'ڈارک موڈ' : 'لائٹ موڈ',
+        icon: theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />,
+        action: () => setTheme(theme === 'light' ? 'dark' : 'light'),
+      },
+      {
+        id: 'act-lang',
+        category: ur ? 'زبان' : 'Language',
+        label: `Language: ${ur ? 'English' : 'اردو'}`,
+        labelUr: 'انگریزی میں تبدیل کریں',
+        icon: <Globe className="w-4 h-4" />,
+        action: () => setLanguage(language === 'en' ? 'ur' : 'en'),
+      }
+    );
+    return items;
+  }, [navGroups, ur, theme, language, navigateTo, lock, setTheme, setLanguage]);
 
   const sidebarLabel = railExpanded
     ? (ur ? 'سائیڈ بار سمیٹیں' : 'Collapse sidebar')
@@ -338,16 +528,13 @@ export const AppShell: React.FC<AppShellProps> = ({
         isCinematic ? 'bg-transparent' : 'bg-[#EEF2FA] dark:bg-slate-950'
       )}
     >
-      {/* Crystal-clear 4K Luxury Supermarket Background (active in Cinematic & Ultra Cinematic themes across all pages) */}
+      {/* Crystal-clear 4K Luxury Supermarket Background */}
       <CinematicBackdrop />
 
       {/* ═══ CUSTOM REACT VS CODE–STYLE DESKTOP MENU BAR ══════════════════ */}
       <DesktopMenuBar
         activeNav={activeNav}
-        onNavigate={(nav, subMode) => {
-          setActiveNav(nav, subMode);
-          setActiveRail(nav);
-        }}
+        onNavigate={(nav, subMode) => navigateTo(nav, subMode)}
         onOpenSpotlight={() => setSpotlightOpen(true)}
         onLogout={onLogout}
         roleName={currentUser?.roleName || 'Admin'}
@@ -362,9 +549,9 @@ export const AppShell: React.FC<AppShellProps> = ({
             : 'bg-[#F4F6FC] dark:bg-[#0F172A] border-[#D5DDF0] dark:border-slate-800'
         )}
       >
-        {/* Left: Hamburger aligned with icon rail + Horizontal Menu Links */}
+        {/* Left: Hamburger + Quick Module Bar */}
         <div className="flex items-center h-full min-w-0">
-          <div className="w-14 h-full flex items-center justify-center border-e border-[#D5DDF0] dark:border-slate-800 shrink-0">
+          <div className="w-16 h-full flex items-center justify-center border-e border-[#D5DDF0] dark:border-slate-800 shrink-0">
             <button
               type="button"
               onClick={() => setRailExpanded((v) => !v)}
@@ -372,7 +559,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               title={sidebarLabel}
               aria-label={sidebarLabel}
             >
-              <Menu className="w-6 h-6" strokeWidth={2.4} />
+              <Menu className="w-5 h-5" strokeWidth={2.4} />
             </button>
           </div>
 
@@ -384,18 +571,15 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => {
-                    setActiveNav(item.id);
-                    setActiveRail(item.id);
-                  }}
+                  onClick={() => navigateTo(item.id)}
                   className={clsx(
-                    'flex items-center gap-2 px-3 py-1.5 rounded-md text-[13px] font-bold transition whitespace-nowrap cursor-pointer',
+                    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12.5px] font-bold transition whitespace-nowrap cursor-pointer',
                     isActive
-                      ? 'bg-[#DDE5FA] dark:bg-blue-950/70 text-[#0F172A] dark:text-white shadow-2xs'
-                      : 'text-[#1E293B] dark:text-slate-200 hover:bg-[#E6ECFA] dark:hover:bg-slate-800'
+                      ? 'bg-[#DDE5FA] dark:bg-emerald-500/20 text-[#0F172A] dark:text-white border border-transparent dark:border-emerald-400/30 shadow-2xs'
+                      : 'text-[#1E293B] dark:text-slate-200 hover:bg-[#E6ECFA] dark:hover:bg-white/10'
                   )}
                 >
-                  <Icon className={clsx('w-5 h-5 shrink-0', item.color)} strokeWidth={2.1} />
+                  <Icon className={clsx('w-4 h-4 shrink-0', item.color)} strokeWidth={2.2} />
                   <span>{language === 'ur' ? item.labelUr : item.label}</span>
                 </button>
               );
@@ -403,8 +587,19 @@ export const AppShell: React.FC<AppShellProps> = ({
           </nav>
         </div>
 
-        {/* Right: Compact Utility Controls */}
+        {/* Right: Global Search + Compact Utility Controls */}
         <div className="flex items-center gap-1.5 pe-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => setSpotlightOpen(true)}
+            className="hidden md:flex items-center gap-2 h-7 px-2.5 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-slate-300/80 dark:border-white/15 text-xs text-slate-500 dark:text-slate-300 hover:border-emerald-400/60 transition cursor-pointer"
+            title={ur ? 'فوری تلاش (Ctrl+K)' : 'Global Search (Ctrl+K)'}
+          >
+            <Search className="w-3.5 h-3.5 text-emerald-500" />
+            <span className="max-w-[110px] truncate">{ur ? 'فوری تلاش…' : 'Search ERP…'}</span>
+            <kbd dir="ltr" className="text-[10px] px-1 py-0.2 rounded bg-slate-200/70 dark:bg-white/10 font-mono">Ctrl+K</kbd>
+          </button>
+
           <button
             type="button"
             onClick={openSyncLogs}
@@ -417,7 +612,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             title={ur ? 'سنک کی حالت اور لاگ' : 'Sync status & logs'}
           >
             {onlineState ? <Cloud className="w-3.5 h-3.5" /> : <CloudOff className="w-3.5 h-3.5" />}
-            <span className="hidden lg:inline">
+            <span className="hidden xl:inline">
               {connectivityLabel}
               {syncStatus.pendingOutboxCount > 0 ? ` (${syncStatus.pendingOutboxCount})` : ''}
             </span>
@@ -468,7 +663,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </button>
 
           <div
-            className="w-7 h-7 rounded-full bg-[#1D6CE0] text-white font-bold flex items-center justify-center text-xs"
+            className="w-7 h-7 rounded-full bg-gradient-to-br from-emerald-500 to-blue-600 text-white font-bold flex items-center justify-center text-xs shadow-sm"
             title={currentUser?.name || (ur ? 'ضیاء ایڈمن' : 'Zia Admin')}
           >
             {(currentUser?.name || (ur ? 'ض' : 'Z')).charAt(0).toUpperCase()}
@@ -476,72 +671,134 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       </header>
 
-      {/* ═══ BODY: LEFT CIRCULAR ICON RAIL + MAIN SCREEN ═══════════════════ */}
-      {/* Note: no z-index here so fixed modals inside <main> are never trapped below <header> or DesktopMenuBar */}
+      {/* ═══ BODY: COLLAPSIBLE DROPDOWN NAVIGATION SIDEBAR + MAIN SCREEN ═══ */}
       <div className="flex flex-1 overflow-hidden relative min-h-0">
         <aside
           aria-label={ur ? 'فوری نیویگیشن' : 'Quick navigation'}
           className={clsx(
-            'bg-white/80 dark:bg-slate-950/70 backdrop-blur-xl border-e border-slate-200/80 dark:border-white/15 flex flex-col py-3 transition-all duration-200 shrink-0 z-20 select-none overflow-y-auto scrollbar-none shadow-[4px_0_24px_-8px_rgba(0,0,0,0.35)]',
-            railExpanded ? 'w-52 px-2.5' : 'w-16 items-center'
+            'bg-white/85 dark:bg-slate-950/75 backdrop-blur-xl border-e border-slate-200/80 dark:border-white/15 flex flex-col py-2.5 transition-all duration-200 shrink-0 z-20 select-none overflow-y-auto scrollbar-none shadow-[4px_0_24px_-8px_rgba(0,0,0,0.35)]',
+            railExpanded ? 'w-64 px-2.5' : 'w-16 items-center'
           )}
         >
-          <div className="flex flex-col gap-2.5 w-full items-center">
-            {railItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeNav === item.nav || activeRail === item.id;
-              const label = language === 'ur' ? item.labelUr : item.label;
+          <div className={clsx('flex flex-col gap-1.5 w-full', !railExpanded && 'items-center')}>
+            {navGroups.map((group) => {
+              const Icon = group.icon;
+              const isGroupActive =
+                activeNav === group.defaultNav ||
+                activeRail === group.id ||
+                group.children.some((c) => c.nav === activeNav);
+              const isOpen = !!expandedGroups[group.id];
+              const groupLabel = ur ? group.labelUr : group.label;
 
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  id={`rail-${item.id}`}
-                  onClick={() => {
-                    setActiveRail(item.id);
-                    setActiveNav(item.nav);
-                  }}
-                  title={label}
-                  aria-label={label}
-                  className={clsx(
-                    'group relative flex items-center transition-all duration-200 cursor-pointer',
-                    railExpanded
-                      ? clsx(
-                          'w-full gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-start border',
-                          isActive
-                            ? 'bg-gradient-to-r from-emerald-500/20 via-blue-500/15 to-transparent text-slate-900 dark:text-white border-emerald-400/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_4px_14px_-4px_rgba(16,185,129,0.4)]'
-                            : 'border-transparent text-slate-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-white/10 ltr:hover:translate-x-0.5 rtl:hover:-translate-x-0.5'
-                        )
-                      : clsx(
-                          'justify-center w-11 h-11 rounded-2xl',
-                          isActive
-                            ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-slate-900/80 scale-105 shadow-[0_0_18px_rgba(16,185,129,0.55)]'
-                            : 'hover:-translate-y-0.5 hover:scale-105'
-                        )
-                  )}
-                >
-                  <span
+                <div key={group.id} className={clsx('w-full', !railExpanded && 'flex justify-center')}>
+                  <button
+                    type="button"
+                    id={`rail-${group.id}`}
+                    onClick={() => {
+                      if (railExpanded) {
+                        if (group.children.length > 1) {
+                          toggleGroup(group.id);
+                        } else {
+                          navigateTo(group.defaultNav, group.defaultSubMode);
+                        }
+                      } else {
+                        navigateTo(group.defaultNav, group.defaultSubMode);
+                      }
+                    }}
+                    title={groupLabel}
+                    aria-label={groupLabel}
+                    aria-expanded={railExpanded && group.children.length > 1 ? isOpen : undefined}
                     className={clsx(
-                      'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 shadow-[inset_0_1px_1px_rgba(255,255,255,0.5),inset_0_-2px_4px_rgba(0,0,0,0.3),0_6px_14px_-3px_rgba(0,0,0,0.45)] border border-white/25',
-                      item.badgeBg
+                      'group relative flex items-center transition-all duration-200 cursor-pointer',
+                      railExpanded
+                        ? clsx(
+                            'w-full justify-between px-2.5 py-2 rounded-xl text-xs font-bold text-start border',
+                            isGroupActive
+                              ? 'bg-gradient-to-r from-emerald-500/20 via-blue-500/10 to-transparent text-slate-900 dark:text-white border-emerald-400/45 shadow-sm'
+                              : 'border-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-white/10'
+                          )
+                        : clsx(
+                            'justify-center w-11 h-11 rounded-2xl',
+                            isGroupActive
+                              ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-slate-900/80 scale-105 shadow-[0_0_18px_rgba(16,185,129,0.5)]'
+                              : 'hover:-translate-y-0.5 hover:scale-105'
+                          )
                     )}
                   >
-                    <Icon className="w-4.5 h-4.5 drop-shadow-xs" strokeWidth={2.3} />
-                  </span>
-                  {railExpanded && (
-                    <span className={clsx('truncate', language === 'ur' && 'font-urdu text-[15px]')}>
-                      {label}
-                    </span>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={clsx(
+                          'w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_4px_10px_-2px_rgba(0,0,0,0.4)] border border-white/20',
+                          group.badgeBg
+                        )}
+                      >
+                        <Icon className="w-4 h-4 drop-shadow-xs" strokeWidth={2.2} />
+                      </span>
+                      {railExpanded && (
+                        <span className={clsx('truncate', ur && 'font-urdu text-[15px]')}>
+                          {groupLabel}
+                        </span>
+                      )}
+                    </div>
+
+                    {railExpanded && group.children.length > 1 && (
+                      <ChevronDown
+                        className={clsx(
+                          'w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0',
+                          isOpen && 'rotate-180 text-emerald-500'
+                        )}
+                      />
+                    )}
+
+                    {/* Compact Rail Hover Tooltip */}
+                    {!railExpanded && (
+                      <span
+                        className={clsx(
+                          'absolute start-full ms-3 hidden group-hover:flex items-center px-3 py-1.5 bg-slate-950/95 backdrop-blur-md text-white text-xs font-bold rounded-lg border border-white/15 shadow-2xl whitespace-nowrap z-50 pointer-events-none',
+                          ur && 'font-urdu text-[15px]'
+                        )}
+                      >
+                        {groupLabel}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Collapsible Dropdown Subpages */}
+                  {railExpanded && group.children.length > 1 && isOpen && (
+                    <div className="mt-1 ms-4 ps-3 border-s-2 border-emerald-500/30 flex flex-col gap-0.5 animate-fade-in">
+                      {group.children.map((sub) => {
+                        const SubIcon = sub.icon;
+                        const isSubActive = activeNav === sub.nav;
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => navigateTo(sub.nav, sub.subMode)}
+                            className={clsx(
+                              'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold transition cursor-pointer text-start',
+                              isSubActive
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-white/10'
+                            )}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                              <span className={clsx('truncate', ur && 'font-urdu text-[14px]')}>
+                                {ur ? sub.labelUr : sub.label}
+                              </span>
+                            </span>
+                            {sub.shortcut && (
+                              <kbd dir="ltr" className="text-[9px] px-1 rounded bg-slate-200/70 dark:bg-white/10 text-slate-500 font-mono">
+                                {sub.shortcut}
+                              </kbd>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
-                  {!railExpanded && (
-                    <span className={clsx(
-                      'absolute start-full ms-3 hidden group-hover:flex items-center px-3 py-1.5 bg-slate-950/95 backdrop-blur-md text-white text-xs font-bold rounded-lg border border-white/15 shadow-2xl whitespace-nowrap z-50 pointer-events-none',
-                      language === 'ur' && 'font-urdu text-[15px]'
-                    )}>
-                      {label}
-                    </span>
-                  )}
-                </button>
+                </div>
               );
             })}
           </div>
@@ -558,7 +815,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </main>
       </div>
 
-      {/* ═══ SPOTLIGHT ══════════════════════════════════════════════════════ */}
+      {/* ═══ GLOBAL SEARCH SPOTLIGHT ════════════════════════════════════════ */}
       <Spotlight
         open={spotlightOpen}
         onClose={() => setSpotlightOpen(false)}
