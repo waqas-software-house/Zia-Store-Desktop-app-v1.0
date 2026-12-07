@@ -1,3 +1,4 @@
+import { PosValue, usePosLocale } from '../posLocale';
 import React, { useState } from 'react';
 import { X, Plus, Package, Loader2 } from 'lucide-react';
 import { toMinor } from '../../../../shared/money';
@@ -19,6 +20,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   categories,
   onProductAdded,
 }) => {
+  const { copy, label, dir, ur } = usePosLocale();
   const { showToast } = useToast();
   const [name, setName] = useState('');
   const [barcode, setBarcode] = useState('');
@@ -35,11 +37,11 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      showToast('Product name is required', 'error');
+      showToast(copy("Product name is required", "پروڈکٹ کا نام ضروری ہے۔"), 'error');
       return;
     }
     if (!rateStr || Number(rateStr) <= 0) {
-      showToast('Sale price must be greater than 0', 'error');
+      showToast(copy("Sale price must be greater than 0", "فروخت کی قیمت 0 سے زیادہ ہونی چاہیے۔"), 'error');
       return;
     }
 
@@ -60,36 +62,36 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
       const res = await appApi.products.create(payload);
       if (res.ok) {
-        showToast(`✅ Product "${name}" created successfully!`, 'success');
+        showToast(copy(`✅ Product "${name}" created successfully!`, `پروڈکٹ ${name} شامل ہو گئی۔`), 'success');
         onProductAdded();
         onClose();
       } else {
-        showToast(res.error || 'Failed to create product', 'error');
+        showToast(res.error || copy("Failed to create product", "پروڈکٹ شامل نہیں ہو سکی۔"), 'error');
       }
     } catch (err: any) {
-      showToast(err.message || 'Error creating product', 'error');
+      showToast(err.message || copy("Error creating product", "پروڈکٹ شامل کرنے میں خرابی ہوئی۔"), 'error');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div dir={dir} className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
         <div className="bg-[#0f766e] px-6 py-4 text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Package className="w-5 h-5" />
-            <h3 className="text-lg font-bold">Quick Add Product</h3>
+            <h3 className="text-lg font-bold">{label("Quick Add Product", "فوری طور پر پروڈکٹ شامل کریں")}</h3>
           </div>
-          <button onClick={onClose} className="p-1 hover:bg-white/20 rounded-full transition">
+          <button onClick={onClose} aria-label={copy("Close", "بند کریں")} className="p-1 hover:bg-white/20 rounded-full transition">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[calc(100dvh-6rem)] overflow-y-auto">
           {/* Image Uploader */}
           <div>
-            <label className="text-xs font-bold text-slate-700 block mb-1">Product Photo</label>
+            <label className="text-xs font-bold text-slate-700 block mb-1">{label("Product Photo", "پروڈکٹ کی تصویر")}</label>
             <ImageUploader
               value={imagePath || undefined}
               onChange={(savedPath) => setImagePath(savedPath)}
@@ -99,13 +101,14 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
           </div>
 
           <div>
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">Product Name *</label>
+            <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">{label("Product Name *", "پروڈکٹ کا نام *")}</label>
             <input
+              dir="auto"
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Super Basmati Rice 5kg"
+              placeholder={copy("e.g. Super Basmati Rice 5kg", "مثلاً سپر باسمتی چاول 5 کلو")}
               className="w-full border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white bg-white dark:bg-slate-800 rounded-lg px-3 py-2 text-sm font-bold focus:ring-2 focus:ring-teal-500 focus:outline-none placeholder:text-slate-400"
               autoFocus
             />
@@ -113,17 +116,18 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">Barcode / Code</label>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">{label("Barcode / Code", "بارکوڈ / کوڈ")}</label>
               <input
+                dir="ltr"
                 type="text"
                 value={barcode}
                 onChange={(e) => setBarcode(e.target.value)}
-                placeholder="e.g. 0604"
+                placeholder={copy("e.g. 0604", "مثلاً 0604")}
                 className="w-full border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white bg-white dark:bg-slate-800 rounded-lg px-3 py-2 text-sm font-mono font-bold focus:ring-2 focus:ring-teal-500 focus:outline-none placeholder:text-slate-400"
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">Category</label>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">{label("Category", "زمرہ")}</label>
               <select
                 value={categoryId}
                 onChange={(e) => setCategoryId(Number(e.target.value))}
@@ -140,8 +144,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-bold text-blue-700 dark:text-blue-400 block mb-1">Retail Rate (PKR) *</label>
+              <label className="text-xs font-bold text-blue-700 dark:text-blue-400 block mb-1">{label("Retail Rate (PKR) *", "پرچون قیمت (PKR) *")}</label>
               <input
+                dir="ltr"
                 type="number"
                 required
                 value={rateStr}
@@ -151,8 +156,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-teal-700 dark:text-teal-400 block mb-1">Wholesale Rate (PKR)</label>
+              <label className="text-xs font-bold text-teal-700 dark:text-teal-400 block mb-1">{label("Wholesale Rate (PKR)", "تھوک قیمت (PKR)")}</label>
               <input
+                dir="ltr"
                 type="number"
                 value={wholesalePriceStr}
                 onChange={(e) => setWholesalePriceStr(e.target.value)}
@@ -164,8 +170,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">Cost Price (PKR)</label>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">{label("Cost Price (PKR)", "قیمتِ خرید (PKR)")}</label>
               <input
+                dir="ltr"
                 type="number"
                 value={costStr}
                 onChange={(e) => setCostStr(e.target.value)}
@@ -174,8 +181,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">Opening Stock Qty</label>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-200 block mb-1">{label("Opening Stock Qty", "ابتدائی اسٹاک کی مقدار")}</label>
               <input
+                dir="ltr"
                 type="number"
                 value={stockStr}
                 onChange={(e) => setStockStr(e.target.value)}
@@ -191,7 +199,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               onClick={onClose}
               className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded transition"
             >
-              Cancel
+              {label("Cancel", "منسوخ کریں")}
             </button>
             <button
               type="submit"
@@ -201,7 +209,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
               {loading
                 ? <Loader2 className="w-4 h-4 animate-spin" />
                 : <Plus className="w-4 h-4" />}
-              {loading ? 'Creating...' : 'Add Product'}
+              {loading ? label('Creating...', 'پروڈکٹ شامل ہو رہی ہے…') : label('Add Product', 'پروڈکٹ شامل کریں')}
             </button>
           </div>
         </form>

@@ -1,3 +1,4 @@
+import { PosValue, usePosLocale } from '../posLocale';
 // src/features/pos/components/ShortcutCheatSheetModal.tsx — Keyboard Shortcuts Cheat Sheet
 import React from 'react';
 import { X, Keyboard, Sparkles } from 'lucide-react';
@@ -11,6 +12,7 @@ export const ShortcutCheatSheetModal: React.FC<ShortcutCheatSheetModalProps> = (
   isOpen,
   onClose,
 }) => {
+  const { copy, label, dir, ur } = usePosLocale();
   if (!isOpen) return null;
 
   const shortcuts = [
@@ -31,7 +33,7 @@ export const ShortcutCheatSheetModal: React.FC<ShortcutCheatSheetModalProps> = (
   ];
 
   return (
-    <div
+    <div dir={dir}
       onClick={onClose}
       className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 select-none animate-in fade-in duration-150"
     >
@@ -47,18 +49,19 @@ export const ShortcutCheatSheetModal: React.FC<ShortcutCheatSheetModalProps> = (
             </div>
             <div>
               <h3 className="text-base font-extrabold flex items-center gap-2">
-                POS Keyboard Shortcuts
+                {label("POS Keyboard Shortcuts", "پوائنٹ آف سیل کی شارٹ کٹ کلیدیں")}
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">
-                  Ultra Fast
+                  {label("Ultra Fast", "فوری رسائی")}
                 </span>
               </h3>
               <p className="text-xs text-blue-100 font-medium">
-                Complete transactions in seconds without touching the mouse
+                {label("Complete transactions in seconds without touching the mouse", "ماؤس کے بغیر چند سیکنڈ میں لین دین مکمل کریں")}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label={copy("Close", "بند کریں")}
             className="p-1.5 hover:bg-white/20 rounded-lg transition text-white"
           >
             <X className="w-5 h-5" />
@@ -67,25 +70,22 @@ export const ShortcutCheatSheetModal: React.FC<ShortcutCheatSheetModalProps> = (
 
         {/* Content Table */}
         <div className="p-6 overflow-y-auto">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {shortcuts.map((s, idx) => (
               <div
                 key={idx}
                 className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 hover:border-blue-400 transition shadow-2xs"
               >
-                <div className="flex flex-col min-w-0 pr-2">
-                  <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                    {s.desc}
-                  </span>
-                  <span lang="ur" dir="rtl" className="text-[12px] text-teal-700 dark:text-teal-400 font-urdu">
-                    {s.descUr}
+                <div className="flex flex-col min-w-0 pe-2">
+                  <span className="text-xs font-bold text-slate-900 dark:text-white break-words">
+                    {label(s.desc, s.descUr)}
                   </span>
                 </div>
                 <div className="shrink-0 flex items-center gap-1.5">
-                  <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-mono">
-                    {s.tag}
+                  <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                    {label(s.tag, ({ Billing: 'بلنگ', Search: 'تلاش', Pricing: 'قیمت', Print: 'پرنٹ', Payment: 'ادائیگی', General: 'عمومی', Safety: 'حفاظت', Help: 'مدد' } as Record<string, string>)[s.tag])}
                   </span>
-                  <kbd className="px-2.5 py-1 bg-white dark:bg-slate-950 font-mono font-black text-xs text-blue-700 dark:text-blue-400 border border-slate-300 dark:border-slate-600 rounded-lg shadow-2xs min-w-[36px] text-center">
+                  <kbd dir="ltr" className="px-2.5 py-1 bg-white dark:bg-slate-950 font-mono font-black text-xs text-blue-700 dark:text-blue-400 border border-slate-300 dark:border-slate-600 rounded-lg shadow-2xs min-w-[36px] text-center">
                     {s.key}
                   </kbd>
                 </div>
@@ -96,7 +96,7 @@ export const ShortcutCheatSheetModal: React.FC<ShortcutCheatSheetModalProps> = (
           <div className="mt-5 p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 flex items-center gap-2.5 text-xs text-blue-900 dark:text-blue-200 font-medium">
             <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
             <span>
-              Tip: Press <kbd className="font-bold font-mono px-1 bg-white dark:bg-slate-800 border rounded">?</kbd> anytime on the POS screen to quickly toggle this cheat sheet.
+              {label("Tip: Press", "مشورہ:")} <kbd dir="ltr" className="font-bold font-mono px-1 bg-white dark:bg-slate-800 border rounded">?</kbd> {label("anytime on the POS screen to quickly toggle this cheat sheet.", "کسی بھی وقت دبائیں تاکہ یہ رہنما کھلے یا بند ہو۔")}
             </span>
           </div>
         </div>
@@ -107,7 +107,7 @@ export const ShortcutCheatSheetModal: React.FC<ShortcutCheatSheetModalProps> = (
             onClick={onClose}
             className="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg shadow-sm transition"
           >
-            Close Guide (Esc)
+            {label("Close Guide (Esc)", "رہنما بند کریں (Esc)")}
           </button>
         </div>
       </div>

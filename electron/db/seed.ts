@@ -56,8 +56,8 @@ export function seedDemoData(db: SqlDatabase) {
     `).run();
 
     // 3. Branches & Cash Registers
-    db.prepare('INSERT OR IGNORE INTO branches (id, name, code, address) VALUES (1, "Malakand Main Branch", "MN01", "Main Bazaar")').run();
-    db.prepare('INSERT OR IGNORE INTO cash_registers (id, name, branch_id) VALUES (1, "Counter 01", 1)').run();
+    db.prepare('INSERT OR IGNORE INTO branches (id, name, code, address) VALUES (1, ?, ?, ?)').run('Malakand Main Branch', 'MN01', 'Main Bazaar');
+    db.prepare('INSERT OR IGNORE INTO cash_registers (id, name, branch_id) VALUES (1, ?, 1)').run('Counter 01');
 
     // Open active shift for testing
     db.prepare(`

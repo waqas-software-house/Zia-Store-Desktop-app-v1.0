@@ -47,6 +47,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 }) => {
   const { t, language } = useI18n();
   const { theme, setTheme, setLanguage } = useUiStore();
+  const label = (english: string, urdu: string) => language === 'ur'
+    ? <span lang="ur" dir="rtl" className="font-urdu">{urdu}</span>
+    : english;
 
   const [selectedUser, setSelectedUser] = useState<UserTile | null>(() => {
     if (lockedUserId) {
@@ -260,7 +263,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-[9998] flex flex-col justify-between overflow-hidden bg-[#050914] text-slate-100 font-sans">
+    <div className="fixed inset-0 z-[9998] flex flex-col justify-between overflow-x-hidden overflow-y-auto bg-[#050914] text-slate-100 font-sans">
       {/* ── Crystal-Clear 4K Luxury Supermarket Showroom Background ─────────── */}
       <CinematicBackdrop alwaysShow />
 
@@ -278,11 +281,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 flex items-center gap-1.5 shadow-xs">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                Terminal 01 Online
+                {language === 'ur' ? <span lang="ur" dir="rtl" className="font-urdu">ٹرمینل <bdi dir="ltr" className="font-mono">01</bdi> فعال</span> : 'Terminal 01 Online'}
               </span>
             </div>
             <p className="text-xs text-slate-300 font-medium mt-0.5">
-              Enterprise Retail &amp; Wholesale Management System
+              {label('Enterprise Retail & Wholesale Management System', 'ریٹیل اور ہول سیل مینجمنٹ سسٹم')}
             </p>
           </div>
         </div>
@@ -335,7 +338,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       </header>
 
       {/* ── Main Center Authentication Experience ────────────────────────── */}
-      <main className="relative z-10 flex-1 flex items-center justify-center p-6 min-h-0">
+      <main className="relative z-10 flex-1 flex items-center justify-center p-6 min-h-fit">
         <div className="w-full max-w-4xl flex flex-col md:flex-row items-stretch gap-6">
           {/* ── LEFT PANEL: Staff User Tiles & Terminal Status ────────────── */}
           {!isLocked ? (
@@ -344,10 +347,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                     <User2 className="w-4 h-4 text-emerald-400" />
-                    Select Cashier / Staff
+                    {label('Select Cashier / Staff', 'کیشئر یا عملہ منتخب کریں')}
                   </h2>
                   <span className="text-[11px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-md font-mono">
-                    {users.length} Active
+                    <bdi dir="ltr">{users.length}</bdi> {label('Active', 'فعال')}
                   </span>
                 </div>
 
@@ -417,7 +420,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                               className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-900/80 border ${roleStyle.border} ${roleStyle.text} flex items-center gap-1`}
                             >
                               <RoleIcon className="w-2.5 h-2.5" />
-                              {u.roleName}
+                              {language === 'ur' && /^(admin|manager|cashier)$/i.test(u.roleName)
+                                ? label(u.roleName, ({ admin: 'انتظامیہ', manager: 'منیجر', cashier: 'کیشئر' } as Record<string, string>)[u.roleName.toLowerCase()])
+                                : u.roleName}
                             </span>
                           </div>
                         </div>
@@ -440,16 +445,16 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <div className="text-[11px] font-bold text-slate-400 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
                     <Terminal className="w-3.5 h-3.5 text-indigo-400" />
-                    Station Mode
+                    {label('Station Mode', 'اسٹیشن موڈ')}
                   </span>
                   <span className="text-white font-mono font-bold">Counter 01</span>
                 </div>
                 <div className="text-[11px] font-bold text-slate-400 flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
                     <Laptop className="w-3.5 h-3.5 text-emerald-400" />
-                    Database Sync
+                    {label('Database Sync', 'ڈیٹابیس ہم آہنگی')}
                   </span>
-                  <span className="text-emerald-400 font-mono font-bold">Encrypted Local</span>
+                  <span className="text-emerald-400 font-bold">{label('Encrypted Local', 'مقامی محفوظ ڈیٹا')}</span>
                 </div>
               </div>
             </div>
@@ -460,9 +465,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-600 to-orange-500 flex items-center justify-center text-white shadow-xl shadow-amber-500/30 mb-4 border border-amber-400/50">
                   <Lock className="w-8 h-8" />
                 </div>
-                <h3 className="text-lg font-black text-white">Terminal Locked</h3>
+                <h3 className="text-lg font-black text-white">{label('Terminal Locked', 'ٹرمینل مقفل ہے')}</h3>
                 <p className="text-xs text-amber-200 mt-1 max-w-[200px]">
-                  Session active. Enter security PIN to resume checkout.
+                  {label('Session active. Enter security PIN to resume checkout.', 'سیشن جاری ہے۔ چیک آؤٹ دوبارہ شروع کرنے کے لیے سیکیورٹی پن درج کریں۔')}
                 </p>
 
                 {/* Locked Cashier Tile */}
@@ -472,9 +477,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   </div>
                   <div className="text-left flex-1 min-w-0">
                     <div className="text-sm font-black text-white truncate">
-                      {lockedUserName || 'Active Cashier'}
+                      {lockedUserName || label('Active Cashier', 'فعال کیشئر')}
                     </div>
-                    <div className="text-[11px] text-emerald-400 font-bold">Session in progress</div>
+                    <div className="text-[11px] text-emerald-400 font-bold">{label('Session in progress', 'سیشن جاری ہے')}</div>
                   </div>
                 </div>
               </div>
@@ -486,7 +491,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   className="w-full mt-4 py-2.5 px-4 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 hover:text-white transition flex items-center justify-center gap-2 cursor-pointer shadow-sm"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Switch Cashier Account
+                  {label('Switch Cashier Account', 'کیشئر اکاؤنٹ تبدیل کریں')}
                 </button>
               )}
             </div>
@@ -514,7 +519,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   }`}
                 >
                   <KeyRound className="w-3.5 h-3.5 text-emerald-400" />
-                  Quick PIN
+                  {label('Quick PIN', 'فوری پن')}
                 </button>
                 {!isLocked && onPasswordLogin && (
                   <button
@@ -530,7 +535,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     }`}
                   >
                     <LogIn className="w-3.5 h-3.5 text-indigo-400" />
-                    Username & Password
+                    {label('Username & Password', 'صارف نام اور پاس ورڈ')}
                   </button>
                 )}
               </div>
@@ -558,7 +563,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 {/* PIN Masked Dots Display */}
                 <div className="flex flex-col items-center justify-center py-1">
                   <div className="text-[11px] font-black uppercase tracking-wider text-slate-300 mb-2">
-                    Enter Security PIN
+                    {label('Enter Security PIN', 'سیکیورٹی پن درج کریں')}
                   </div>
 
                   {/* 4 Animated Security Dot Indicators */}
@@ -612,7 +617,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     onClick={handleClear}
                     className="h-13 rounded-2xl bg-slate-800 hover:bg-rose-950/40 active:scale-95 border border-slate-700/80 hover:border-rose-500/50 text-xs font-black text-rose-400 hover:text-rose-300 transition-all flex items-center justify-center cursor-pointer shadow-sm disabled:opacity-40"
                   >
-                    Clear
+                    {label('Clear', 'صاف کریں')}
                   </button>
 
                   <button
@@ -634,7 +639,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     disabled={loading || pin.length === 0}
                     onClick={handleBackspace}
                     className="h-13 rounded-2xl bg-slate-800 hover:bg-amber-950/40 active:scale-95 border border-slate-700/80 hover:border-amber-500/50 text-amber-400 hover:text-amber-300 transition-all flex items-center justify-center cursor-pointer shadow-sm disabled:opacity-40"
-                    title="Backspace"
+                    title={language === 'ur' ? 'پچھلا حرف مٹائیں' : 'Backspace'}
                   >
                     <Delete className="w-5 h-5" />
                   </button>
@@ -649,7 +654,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-98 text-white font-black text-xs shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <LogIn className="w-4 h-4" />
-                    <span>{loading ? 'Verifying PIN...' : 'Log In to Terminal'}</span>
+                    <span>{loading ? label('Verifying PIN...', 'پن کی تصدیق ہو رہی ہے…') : label('Log In to Terminal', 'ٹرمینل میں لاگ اِن کریں')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -658,7 +663,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <div className="pt-3 mt-2 border-t border-slate-800 flex items-center justify-between text-[11px]">
                   <span className="text-slate-300 font-bold flex items-center gap-1">
                     <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    Quick Demo PINs:
+                    {label('Quick Demo PINs:', 'آزمائشی پن:')}
                   </span>
                   <div className="flex items-center gap-2">
                     {users.slice(0, 3).map((u) => (
@@ -678,13 +683,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               /* ── Mode 2: Username & Password Form ───────────────────────── */
               <form onSubmit={handlePasswordSubmit} className="flex-1 flex flex-col justify-center py-6 max-w-sm mx-auto w-full gap-4">
                 <div>
-                  <label className="text-xs font-bold text-slate-200 block mb-1.5">Username</label>
+                  <label className="text-xs font-bold text-slate-200 block mb-1.5">{label('Username', 'صارف نام')}</label>
                   <div className="relative">
                     <User2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                     <input
                       type="text"
                       className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white font-semibold focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
-                      placeholder="e.g. admin or cashier"
+                      placeholder={language === 'ur' ? 'مثلاً ایڈمن یا کیشئر' : 'e.g. admin or cashier'}
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       autoComplete="username"
@@ -694,13 +699,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-200 block mb-1.5">Password</label>
+                  <label className="text-xs font-bold text-slate-200 block mb-1.5">{label('Password', 'پاس ورڈ')}</label>
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                     <input
                       type={showPassword ? 'text' : 'password'}
                       className="w-full bg-slate-800 border border-slate-700 rounded-xl pl-10 pr-10 py-2.5 text-sm text-white font-semibold focus:outline-none focus:border-indigo-400 focus:ring-1 focus:ring-indigo-400"
-                      placeholder="Enter password (e.g. admin or 1234)"
+                      placeholder={language === 'ur' ? 'پاس ورڈ درج کریں' : 'Enter password (e.g. admin or 1234)'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       autoComplete="current-password"
@@ -721,7 +726,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   className="w-full mt-2 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-98 text-white font-black text-sm shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <LogIn className="w-4 h-4" />
-                  {loading ? 'Authenticating...' : 'Sign In to Terminal'}
+                  {loading ? label('Authenticating...', 'تصدیق ہو رہی ہے…') : label('Sign In to Terminal', 'ٹرمینل میں لاگ اِن کریں')}
                 </button>
               </form>
             )}
@@ -732,12 +737,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       {/* ── Footer ────────────────────────────────────────────────────────── */}
       <footer className="relative z-10 px-8 py-3.5 border-t border-white/10 bg-slate-950/65 backdrop-blur-xl flex items-center justify-between text-xs text-slate-300 shrink-0">
         <div className="flex items-center gap-2">
-          <span>SQLite Offline-First Verified</span>
+          <span>{label('SQLite Offline-First Verified', 'آف لائن ڈیٹابیس تصدیق شدہ')}</span>
           <span>•</span>
           <span>Asia/Karachi (PKR)</span>
         </div>
         <div className="font-semibold text-slate-200">
-          Powered by <span className="text-emerald-400 font-extrabold">WAQAS SOFTWARE HOUSE</span>
+          {label('Powered by', 'تیار کردہ')} <span className="text-emerald-400 font-extrabold" lang="en" dir="ltr">WAQAS SOFTWARE HOUSE</span>
         </div>
       </footer>
     </div>

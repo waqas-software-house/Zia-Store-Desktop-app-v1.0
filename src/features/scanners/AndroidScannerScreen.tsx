@@ -10,6 +10,54 @@ import {
 import { appApi } from '../../shared/api';
 import { useToast } from '../../shared/ui/Toast';
 import { soundPack } from '../../shared/lib/soundPack';
+import { useUiStore } from '../../shared/stores/uiStore';
+
+const scannerUrdu: Record<string, string> = {
+  'Server Status': 'سرور کی حالت', 'Active & Ready': 'فعال اور تیار', 'Standby / Stopped': 'منتظر / بند',
+  'Wi-Fi IP Address': 'وائی فائی آئی پی پتہ', 'Done': 'مکمل', 'Change': 'تبدیل کریں',
+  'Phones Connected': 'منسلک فون', 'Paired Devices': 'منسلک آلات',
+  'Detected Network Adapters:': 'دستیاب نیٹ ورک اڈاپٹر:', 'Recommended': 'تجویز کردہ',
+  'Custom IP Address:': 'اپنی مرضی کا آئی پی پتہ:', 'Apply IP': 'آئی پی لگائیں',
+  'Ensure this matches the Wi-Fi IP of this computer.': 'یقینی بنائیں کہ یہ اس کمپیوٹر کے وائی فائی آئی پی سے ملتا ہے۔',
+  'Wireless Phone Barcode Scanners': 'وائرلیس فون بارکوڈ اسکینر',
+  'Zero Install • Browser Camera': 'بغیر تنصیب • براؤزر کیمرا',
+  'Turn any Android or iPhone into a high-speed barcode scanner on Wi-Fi': 'کسی بھی اینڈرائیڈ یا آئی فون کو وائی فائی پر تیز رفتار بارکوڈ اسکینر بنائیں',
+  'Refresh': 'تازہ کریں', 'Open Web App': 'ویب ایپ کھولیں', 'Scan QR Code': 'کیو آر کوڈ اسکین کریں',
+  'Mobile Scanner Web App is Ready': 'موبائل اسکینر ویب ایپ تیار ہے',
+  '(No mobile app download needed — works in mobile Chrome/Safari)': '(موبائل ایپ ڈاؤن لوڈ کی ضرورت نہیں — کروم/سفاری میں کام کرتا ہے)',
+  'Copy Link': 'لنک نقل کریں', 'Show QR Code': 'کیو آر کوڈ دکھائیں',
+  'Device Name': 'آلے کا نام', 'IP Address': 'آئی پی پتہ', 'Last Connected': 'آخری رابطہ',
+  'Status': 'حالت', 'Action': 'عمل', 'Loading devices...': 'آلات لوڈ ہو رہے ہیں...',
+  'No paired phones yet': 'ابھی کوئی فون منسلک نہیں',
+  'Scan the QR code with your phone camera to pair instantly!': 'فوراً منسلک ہونے کے لیے فون کے کیمرے سے کیو آر کوڈ اسکین کریں!',
+  'Open Pairing QR Code': 'منسلک کرنے کا کیو آر کوڈ کھولیں', 'Recent': 'حالیہ',
+  'Revoked': 'رسائی منسوخ', 'Active': 'فعال', 'Revoke access': 'رسائی منسوخ کریں',
+  'Live Scan Received': 'موصولہ لائیو اسکین', 'Real-time': 'براہ راست',
+  'From:': 'بذریعہ:', 'Waiting for scan from phone camera...': 'فون کے کیمرے سے اسکین کا انتظار ہے...',
+  'Instant Test Simulation': 'فوری آزمائشی اسکین', 'Verify connection': 'رابطہ جانچیں',
+  'Test': 'جانچیں', 'Scan Feed': 'اسکین فہرست', 'events': 'واقعات',
+  'No scans logged yet': 'ابھی کوئی اسکین درج نہیں',
+  'How to Connect (4 Simple Steps)': 'منسلک ہونے کا طریقہ (چار آسان مراحل)',
+  'Connect your phone to this Wi-Fi network': 'اپنا فون اسی وائی فائی نیٹ ورک سے جوڑیں',
+  'Scan the QR code with phone camera': 'فون کے کیمرے سے کیو آر کوڈ اسکین کریں',
+  'Tap "Start Camera" on your phone': 'فون پر "Start Camera" دبائیں',
+  'Scanned products auto-add to POS cart!': 'اسکین شدہ مصنوعات خودکار طور پر POS کارٹ میں شامل ہوں گی!',
+  'Scan to Connect Phone': 'فون منسلک کرنے کے لیے اسکین کریں',
+  'Point phone camera at this QR code': 'فون کا کیمرا اس کیو آر کوڈ کی طرف کریں',
+  'Or type directly in phone browser:': 'یا فون کے براؤزر میں براہ راست لکھیں:',
+  'Copy URL': 'یو آر ایل نقل کریں', 'Device Nickname (Optional)': 'آلے کا نام (اختیاری)',
+  'Important: Ensure your mobile phone is connected to the': 'اہم: یقینی بنائیں کہ آپ کا فون',
+  'same Wi-Fi or mobile hotspot': 'اسی وائی فائی یا موبائل ہاٹ اسپاٹ',
+  'as this PC.': 'سے منسلک ہو جس سے یہ کمپیوٹر منسلک ہے۔',
+  'Test on this PC': 'اس کمپیوٹر پر جانچیں', 'Close': 'بند کریں',
+  'Save Device Name': 'آلے کا نام محفوظ کریں',
+  'Open this URL in phone browser': 'یہ یو آر ایل فون کے براؤزر میں کھولیں',
+  'Scan with your phone camera (Google Lens / Camera App). Opens the wireless scanner web-app instantly.': 'فون کے کیمرے (گوگل لینز / کیمرا ایپ) سے اسکین کریں۔ وائرلیس اسکینر ویب ایپ فوراً کھل جائے گی۔',
+  'Copied link to clipboard!': 'لنک کلپ بورڈ پر نقل ہو گیا!',
+  'Device name is required': 'آلے کا نام ضروری ہے',
+  'Failed to register device': 'آلہ رجسٹر نہیں ہو سکا',
+  'Device access revoked': 'آلے کی رسائی منسوخ ہو گئی',
+};
 
 interface PairedDevice {
   id: string;
@@ -34,7 +82,7 @@ interface ScannerStatus {
   allIps?: NetworkAdapter[];
 }
 
-function PairingQrDisplay({ url }: { url: string }) {
+function PairingQrDisplay({ url, tr }: { url: string; tr: (text: string) => string }) {
   const [imgError, setImgError] = useState(false);
 
   return (
@@ -43,7 +91,7 @@ function PairingQrDisplay({ url }: { url: string }) {
         {!imgError ? (
           <img
             src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(url)}&bgcolor=ffffff&color=0f172a&margin=1`}
-            alt="Scanner QR Code"
+            alt={tr('Scanner QR Code')}
             className="w-full h-full object-contain rounded-lg"
             onError={() => setImgError(true)}
           />
@@ -53,12 +101,12 @@ function PairingQrDisplay({ url }: { url: string }) {
             <div className="text-[10px] font-mono break-all text-slate-800 font-bold bg-slate-100 p-2 rounded-lg">
               {url}
             </div>
-            <div className="text-[10px] text-slate-500 mt-2">Open this URL in phone browser</div>
+            <div className="text-[10px] text-slate-500 mt-2">{tr('Open this URL in phone browser')}</div>
           </div>
         )}
       </div>
       <p className="text-[11px] text-slate-600 font-semibold text-center max-w-xs">
-        Scan with your phone camera (Google Lens / Camera App). Opens the wireless scanner web-app instantly.
+        {tr('Scan with your phone camera (Google Lens / Camera App). Opens the wireless scanner web-app instantly.')}
       </p>
     </div>
   );
@@ -66,6 +114,8 @@ function PairingQrDisplay({ url }: { url: string }) {
 
 export const AndroidScannerScreen: React.FC = () => {
   const { showToast } = useToast();
+  const language = useUiStore(state => state.language);
+  const tr = (text: string) => language === 'ur' ? scannerUrdu[text] || text : text;
 
   const [devices, setDevices] = useState<PairedDevice[]>([]);
   const [status, setStatus] = useState<ScannerStatus>({
@@ -121,7 +171,7 @@ export const AndroidScannerScreen: React.FC = () => {
       setLastScan(entry);
       setScanLog((prev) => [entry, ...prev.slice(0, 49)]);
       soundPack.playScanSuccess();
-      showToast(`Scanned: ${barcode} (from ${deviceId})`, 'success');
+      showToast(language === 'ur' ? `اسکین ہوا: ${barcode} (بذریعہ ${deviceId})` : `Scanned: ${barcode} (from ${deviceId})`, 'success');
     };
 
     // 1. Electron IPC listener
@@ -143,40 +193,40 @@ export const AndroidScannerScreen: React.FC = () => {
       if (cleanupIpc) cleanupIpc();
       window.removeEventListener('mobile-barcode-scan', customListener);
     };
-  }, [showToast]);
+  }, [showToast, language]);
 
   const activeIp = customIp.trim() || selectedIp || status.localIp || '192.168.43.23';
   const pairingUrl = `http://${activeIp}:${status.port || 8765}/scanner`;
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text).then(() => {
-      showToast('Copied link to clipboard!', 'success');
+      showToast(tr('Copied link to clipboard!'), 'success');
     });
   };
 
   const handleRegisterDevice = async () => {
     if (!newDeviceName.trim()) {
-      showToast('Device name is required', 'error');
+      showToast(tr('Device name is required'), 'error');
       return;
     }
     const deviceId = `phone_${Date.now()}`;
     const token = Math.random().toString(36).slice(2, 10).toUpperCase();
     const res = await appApi.devices.register(deviceId, newDeviceName.trim(), token);
     if (res.ok) {
-      showToast(`Device "${newDeviceName}" registered!`, 'success');
+      showToast(language === 'ur' ? `آلہ "${newDeviceName}" رجسٹر ہو گیا!` : `Device "${newDeviceName}" registered!`, 'success');
       soundPack.playScanSuccess();
       setNewDeviceName('');
       setShowPairingModal(false);
       loadData();
     } else {
-      showToast(res.error || 'Failed to register device', 'error');
+      showToast(res.error || tr('Failed to register device'), 'error');
     }
   };
 
   const handleRevoke = async (deviceId: string) => {
     const res = await appApi.devices.revoke(deviceId);
     if (res.ok) {
-      showToast('Device access revoked', 'success');
+      showToast(tr('Device access revoked'), 'success');
       loadData();
     }
   };
@@ -184,11 +234,11 @@ export const AndroidScannerScreen: React.FC = () => {
   const handleSimulateTestScan = async () => {
     await appApi.devices.simulateScan(testBarcode);
     soundPack.playScanSuccess();
-    showToast(`Test scan sent: ${testBarcode}`, 'success');
+    showToast(language === 'ur' ? `آزمائشی اسکین بھیج دیا: ${testBarcode}` : `Test scan sent: ${testBarcode}`, 'success');
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F3F6FB] overflow-hidden p-4 gap-3 select-none">
+    <div lang={language} dir={language === 'ur' ? 'rtl' : 'ltr'} className="flex-1 flex flex-col bg-[#F3F6FB] overflow-hidden p-4 gap-3 select-none">
       {/* ── TOP METRICS ───────────────────────────────────────────────────── */}
       <div className="grid grid-cols-4 gap-3 shrink-0">
         <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs flex items-center gap-3">
@@ -200,10 +250,10 @@ export const AndroidScannerScreen: React.FC = () => {
             <Radio className={`w-5 h-5 ${status.running ? 'animate-pulse' : ''}`} />
           </div>
           <div>
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Server Status</div>
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{tr('Server Status')}</div>
             <div className={`text-sm font-black flex items-center gap-1.5 ${status.running ? 'text-emerald-600' : 'text-amber-600'}`}>
               <span className="w-2 h-2 rounded-full bg-current"></span>
-              {status.running ? 'Active & Ready' : 'Standby / Stopped'}
+              {tr(status.running ? 'Active & Ready' : 'Standby / Stopped')}
             </div>
           </div>
         </div>
@@ -214,15 +264,15 @@ export const AndroidScannerScreen: React.FC = () => {
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">
-              <span>Wi-Fi IP Address</span>
+              <span>{tr('Wi-Fi IP Address')}</span>
               <button
                 onClick={() => setIsEditingIp(!isEditingIp)}
                 className="text-[10px] text-blue-600 hover:underline font-bold"
               >
-                {isEditingIp ? 'Done' : 'Change'}
+                {tr(isEditingIp ? 'Done' : 'Change')}
               </button>
             </div>
-            <div className="text-sm font-black text-blue-700 font-mono truncate">{activeIp}</div>
+            <div dir="ltr" className="text-sm font-black text-blue-700 font-mono truncate">{activeIp}</div>
           </div>
         </div>
 
@@ -231,7 +281,7 @@ export const AndroidScannerScreen: React.FC = () => {
             <Signal className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Phones Connected</div>
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{tr('Phones Connected')}</div>
             <div className="text-2xl font-black text-indigo-700">{status.connectedCount}</div>
           </div>
         </div>
@@ -241,7 +291,7 @@ export const AndroidScannerScreen: React.FC = () => {
             <Smartphone className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Paired Devices</div>
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{tr('Paired Devices')}</div>
             <div className="text-2xl font-black text-amber-700">{devices.filter((d) => !d.revoked).length}</div>
           </div>
         </div>
@@ -252,7 +302,7 @@ export const AndroidScannerScreen: React.FC = () => {
         <div className="bg-white border border-slate-200 rounded-xl px-4 py-2 flex items-center gap-3 text-xs shrink-0">
           <span className="font-bold text-slate-600 flex items-center gap-1.5 shrink-0">
             <Laptop className="w-3.5 h-3.5 text-indigo-600" />
-            Detected Network Adapters:
+            {tr('Detected Network Adapters:')}
           </span>
           <div className="flex items-center gap-2 overflow-x-auto py-1">
             {status.allIps.map((adapter) => (
@@ -268,7 +318,7 @@ export const AndroidScannerScreen: React.FC = () => {
                 <span>{adapter.name}: {adapter.ip}</span>
                 {adapter.isRecommended && (
                   <span className={`px-1.5 py-0.2 rounded text-[9px] uppercase font-sans ${activeIp === adapter.ip ? 'bg-indigo-700 text-indigo-100' : 'bg-emerald-100 text-emerald-800'}`}>
-                    Recommended
+                    {tr('Recommended')}
                   </span>
                 )}
               </button>
@@ -280,7 +330,7 @@ export const AndroidScannerScreen: React.FC = () => {
       {/* IP manual editor popover */}
       {isEditingIp && (
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-center gap-3 text-xs shrink-0">
-          <span className="font-bold text-blue-900">Custom IP Address:</span>
+          <span className="font-bold text-blue-900">{tr('Custom IP Address:')}</span>
           <input
             type="text"
             value={customIp}
@@ -292,9 +342,9 @@ export const AndroidScannerScreen: React.FC = () => {
             onClick={() => setIsEditingIp(false)}
             className="px-3 py-1 bg-blue-600 text-white font-bold rounded-lg hover:bg-blue-700"
           >
-            Apply IP
+            {tr('Apply IP')}
           </button>
-          <span className="text-[11px] text-blue-700">Ensure this matches the Wi-Fi IP of this computer.</span>
+          <span className="text-[11px] text-blue-700">{tr('Ensure this matches the Wi-Fi IP of this computer.')}</span>
         </div>
       )}
 
@@ -306,13 +356,13 @@ export const AndroidScannerScreen: React.FC = () => {
           <div className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between shrink-0">
             <div>
               <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <span>Wireless Phone Barcode Scanners</span>
+                <span>{tr('Wireless Phone Barcode Scanners')}</span>
                 <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded-full">
-                  Zero Install • Browser Camera
+                  {tr('Zero Install • Browser Camera')}
                 </span>
               </h2>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Turn any Android or iPhone into a high-speed barcode scanner on Wi-Fi
+                {tr('Turn any Android or iPhone into a high-speed barcode scanner on Wi-Fi')}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -322,16 +372,16 @@ export const AndroidScannerScreen: React.FC = () => {
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                Refresh
+                {tr('Refresh')}
               </button>
               <button
                 type="button"
                 onClick={() => window.open(pairingUrl, '_blank')}
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition"
-                title="Open mobile scanner app in a new browser tab to test"
+                title={language === 'ur' ? 'موبائل اسکینر کی جانچ کے لیے نئی ٹیب میں کھولیں' : 'Open mobile scanner app in a new browser tab to test'}
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                Open Web App
+                {tr('Open Web App')}
               </button>
               <button
                 type="button"
@@ -339,7 +389,7 @@ export const AndroidScannerScreen: React.FC = () => {
                 className="flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shadow-sm transition"
               >
                 <QrCode className="w-4 h-4" />
-                Scan QR Code
+                {tr('Scan QR Code')}
               </button>
             </div>
           </div>
@@ -352,19 +402,19 @@ export const AndroidScannerScreen: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold text-slate-900 flex items-center gap-2">
-                  <span>Mobile Scanner Web App is Ready</span>
+                  <span>{tr('Mobile Scanner Web App is Ready')}</span>
                   <span className="text-[11px] font-normal text-slate-500">
-                    (No mobile app download needed — works in mobile Chrome/Safari)
+                    {tr('(No mobile app download needed — works in mobile Chrome/Safari)')}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 mt-1">
-                  <span className="text-xs font-mono font-bold text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-emerald-200 shadow-2xs truncate">
-                    {pairingUrl}
+                  <span dir="ltr" className="text-xs font-mono font-bold text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-emerald-200 shadow-2xs truncate">
+                    <bdi dir="ltr">{pairingUrl}</bdi>
                   </span>
                   <button
                     onClick={() => copyToClipboard(pairingUrl)}
                     className="p-1.5 bg-white hover:bg-emerald-100 border border-emerald-200 rounded-lg transition text-emerald-800"
-                    title="Copy Link"
+                    title={tr('Copy Link')}
                   >
                     <Copy className="w-3.5 h-3.5" />
                   </button>
@@ -378,7 +428,7 @@ export const AndroidScannerScreen: React.FC = () => {
                 className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition"
               >
                 <QrCode className="w-4 h-4" />
-                Show QR Code
+                {tr('Show QR Code')}
               </button>
             </div>
           </div>
@@ -386,26 +436,26 @@ export const AndroidScannerScreen: React.FC = () => {
           {/* Devices Table */}
           <div className="flex-1 bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden flex flex-col min-h-0">
             <div className="bg-[#DCE3F7] border-b border-slate-300 grid grid-cols-12 px-4 py-2.5 text-[11px] font-bold text-slate-800 tracking-wider uppercase shrink-0">
-              <div className="col-span-4">Device Name</div>
-              <div className="col-span-3">IP Address</div>
-              <div className="col-span-3">Last Connected</div>
-              <div className="col-span-1 text-center">Status</div>
-              <div className="col-span-1 text-center">Action</div>
+              <div className="col-span-4">{tr('Device Name')}</div>
+              <div className="col-span-3">{tr('IP Address')}</div>
+              <div className="col-span-3">{tr('Last Connected')}</div>
+              <div className="col-span-1 text-center">{tr('Status')}</div>
+              <div className="col-span-1 text-center">{tr('Action')}</div>
             </div>
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
               {loading ? (
-                <div className="py-12 text-center text-slate-500 text-xs font-medium">Loading devices...</div>
+                <div className="py-12 text-center text-slate-500 text-xs font-medium">{tr('Loading devices...')}</div>
               ) : devices.length === 0 ? (
                 <div className="py-16 text-center">
                   <Smartphone className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-                  <div className="text-sm font-bold text-slate-600">No paired phones yet</div>
-                  <div className="text-xs text-slate-400 mt-1">Scan the QR code with your phone camera to pair instantly!</div>
+                  <div className="text-sm font-bold text-slate-600">{tr('No paired phones yet')}</div>
+                  <div className="text-xs text-slate-400 mt-1">{tr('Scan the QR code with your phone camera to pair instantly!')}</div>
                   <button
                     onClick={() => setShowPairingModal(true)}
                     className="mt-3 px-4 py-2 bg-indigo-600 text-white font-bold text-xs rounded-xl shadow-xs inline-flex items-center gap-1.5"
                   >
                     <QrCode className="w-3.5 h-3.5" />
-                    Open Pairing QR Code
+                    {tr('Open Pairing QR Code')}
                   </button>
                 </div>
               ) : (
@@ -433,16 +483,16 @@ export const AndroidScannerScreen: React.FC = () => {
                     </div>
                     <div className="col-span-3 font-mono text-slate-600">{device.ipAddress || 'LAN Wireless'}</div>
                     <div className="col-span-3 text-slate-500">
-                      {device.lastSeen ? new Date(device.lastSeen).toLocaleString() : 'Recent'}
+                      {device.lastSeen ? <bdi dir="ltr">{new Date(device.lastSeen).toLocaleString()}</bdi> : tr('Recent')}
                     </div>
                     <div className="col-span-1 flex items-center justify-center">
                       {device.revoked ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md text-[10px] font-bold">
-                          Revoked
+                          {tr('Revoked')}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md text-[10px] font-bold">
-                          Active
+                          {tr('Active')}
                         </span>
                       )}
                     </div>
@@ -451,7 +501,7 @@ export const AndroidScannerScreen: React.FC = () => {
                         <button
                           onClick={() => handleRevoke(device.id)}
                           className="p-1.5 hover:bg-rose-100 text-rose-600 rounded-lg transition"
-                          title="Revoke access"
+                          title={tr('Revoke access')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -477,11 +527,11 @@ export const AndroidScannerScreen: React.FC = () => {
             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Zap className="w-3.5 h-3.5 text-amber-500" />
-                Live Scan Received
+                {tr('Live Scan Received')}
               </span>
               {lastScan && (
                 <span className="text-[10px] font-bold text-emerald-600 bg-emerald-100 px-2 py-0.5 rounded-full">
-                  Real-time
+                  {tr('Real-time')}
                 </span>
               )}
             </div>
@@ -495,7 +545,7 @@ export const AndroidScannerScreen: React.FC = () => {
               </div>
             ) : (
               <div className="text-xs text-slate-400 font-medium py-3 text-center">
-                Waiting for scan from phone camera...
+                {tr('Waiting for scan from phone camera...')}
               </div>
             )}
           </div>
@@ -503,23 +553,23 @@ export const AndroidScannerScreen: React.FC = () => {
           {/* Test Scanner Simulation */}
           <div className="bg-white border border-slate-200 rounded-xl p-3 shrink-0">
             <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center justify-between">
-              <span>Instant Test Simulation</span>
-              <span className="text-[10px] text-slate-400 font-normal">Verify connection</span>
+              <span>{tr('Instant Test Simulation')}</span>
+              <span className="text-[10px] text-slate-400 font-normal">{tr('Verify connection')}</span>
             </div>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={testBarcode}
                 onChange={(e) => setTestBarcode(e.target.value)}
-                placeholder="Barcode e.g. 0401"
-                className="flex-1 border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-mono font-bold"
+                placeholder={language === 'ur' ? 'بارکوڈ مثلاً 0401' : 'Barcode e.g. 0401'}
+                dir="ltr" className="flex-1 border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-mono font-bold"
               />
               <button
                 onClick={handleSimulateTestScan}
                 className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-xs"
               >
                 <Play className="w-3 h-3 fill-current" />
-                Test
+                {tr('Test')}
               </button>
             </div>
             <div className="flex gap-1.5 mt-2">
@@ -541,12 +591,12 @@ export const AndroidScannerScreen: React.FC = () => {
           {/* Scan Log History */}
           <div className="flex-1 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col min-h-0">
             <div className="px-3 py-2 border-b border-slate-100 text-[11px] font-bold text-slate-700 uppercase tracking-wider flex justify-between items-center">
-              <span>Scan Feed</span>
-              <span className="text-[10px] font-normal text-slate-400">{scanLog.length} events</span>
+              <span>{tr('Scan Feed')}</span>
+              <span className="text-[10px] font-normal text-slate-400"><bdi dir="ltr">{scanLog.length}</bdi> {tr('events')}</span>
             </div>
             <div className="flex-1 overflow-y-auto">
               {scanLog.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400">No scans logged yet</div>
+                <div className="py-8 text-center text-xs text-slate-400">{tr('No scans logged yet')}</div>
               ) : (
                 scanLog.map((entry, i) => (
                   <div key={i} className="px-3 py-2 border-b border-slate-50 hover:bg-slate-50 transition flex justify-between items-center">
@@ -565,24 +615,24 @@ export const AndroidScannerScreen: React.FC = () => {
           <div className="bg-gradient-to-br from-indigo-50 to-blue-50 border border-indigo-200 rounded-xl p-3.5 shrink-0">
             <div className="text-xs font-bold text-indigo-900 mb-2 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-indigo-600" />
-              How to Connect (4 Simple Steps)
+              {tr('How to Connect (4 Simple Steps)')}
             </div>
             <ol className="text-[11px] text-indigo-900 space-y-1.5 list-none font-medium">
               <li className="flex gap-2">
                 <span className="w-4 h-4 rounded-full bg-indigo-600 text-white text-[9px] font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
-                <span>Connect your phone to this Wi-Fi network</span>
+                <span>{tr('Connect your phone to this Wi-Fi network')}</span>
               </li>
               <li className="flex gap-2">
                 <span className="w-4 h-4 rounded-full bg-indigo-600 text-white text-[9px] font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
-                <span>Scan the QR code with phone camera</span>
+                <span>{tr('Scan the QR code with phone camera')}</span>
               </li>
               <li className="flex gap-2">
                 <span className="w-4 h-4 rounded-full bg-indigo-600 text-white text-[9px] font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
-                <span>Tap "Start Camera" on your phone</span>
+                <span>{tr('Tap "Start Camera" on your phone')}</span>
               </li>
               <li className="flex gap-2">
                 <span className="w-4 h-4 rounded-full bg-indigo-600 text-white text-[9px] font-bold flex items-center justify-center shrink-0 mt-0.5">4</span>
-                <span>Scanned products auto-add to POS cart!</span>
+                <span>{tr('Scanned products auto-add to POS cart!')}</span>
               </li>
             </ol>
           </div>
@@ -597,8 +647,8 @@ export const AndroidScannerScreen: React.FC = () => {
             <div className="bg-gradient-to-r from-indigo-600 to-blue-600 px-6 py-4 text-white">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-black">Scan to Connect Phone</h3>
-                  <p className="text-indigo-200 text-xs mt-0.5">Point phone camera at this QR code</p>
+                  <h3 className="text-base font-black">{tr('Scan to Connect Phone')}</h3>
+                  <p className="text-indigo-200 text-xs mt-0.5">{tr('Point phone camera at this QR code')}</p>
                 </div>
                 <button
                   onClick={() => setShowPairingModal(false)}
@@ -612,20 +662,20 @@ export const AndroidScannerScreen: React.FC = () => {
             <div className="p-6 space-y-4">
               {/* QR Code */}
               <div className="flex justify-center py-2">
-                <PairingQrDisplay url={pairingUrl} />
+                <PairingQrDisplay url={pairingUrl} tr={tr} />
               </div>
 
               {/* Direct URL */}
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                <div className="text-[11px] font-bold text-slate-500 mb-1">Or type directly in phone browser:</div>
+                <div className="text-[11px] font-bold text-slate-500 mb-1">{tr('Or type directly in phone browser:')}</div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-indigo-700 flex-1 break-all bg-white p-2 rounded-lg border border-slate-200">
+                  <span dir="ltr" className="font-mono text-xs font-bold text-indigo-700 flex-1 break-all bg-white p-2 rounded-lg border border-slate-200">
                     {pairingUrl}
                   </span>
                   <button
                     onClick={() => copyToClipboard(pairingUrl)}
                     className="p-2 hover:bg-indigo-100 rounded-lg transition text-indigo-600"
-                    title="Copy URL"
+                    title={tr('Copy URL')}
                   >
                     <Copy className="w-4 h-4" />
                   </button>
@@ -635,13 +685,13 @@ export const AndroidScannerScreen: React.FC = () => {
               {/* Device Nickname Option */}
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Device Nickname (Optional)
+                  {tr('Device Nickname (Optional)')}
                 </label>
                 <input
                   type="text"
                   value={newDeviceName}
                   onChange={(e) => setNewDeviceName(e.target.value)}
-                  placeholder="e.g. Counter 1 Samsung / Infinix"
+                  placeholder={language === 'ur' ? 'مثلاً کاؤنٹر 1 Samsung / Infinix' : 'e.g. Counter 1 Samsung / Infinix'}
                   className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
@@ -650,7 +700,7 @@ export const AndroidScannerScreen: React.FC = () => {
               <div className="flex items-start gap-2 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
                 <Wifi className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
                 <span>
-                  Important: Ensure your mobile phone is connected to the <strong>same Wi-Fi or mobile hotspot</strong> as this PC.
+                  {tr('Important: Ensure your mobile phone is connected to the')} <strong>{tr('same Wi-Fi or mobile hotspot')}</strong> {tr('as this PC.')}
                 </span>
               </div>
 
@@ -661,21 +711,21 @@ export const AndroidScannerScreen: React.FC = () => {
                   className="text-xs text-indigo-600 hover:underline font-bold flex items-center gap-1"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  Test on this PC
+                  {tr('Test on this PC')}
                 </button>
                 <div className="flex gap-2">
                   <button
                     onClick={() => setShowPairingModal(false)}
                     className="px-4 py-2 border rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
                   >
-                    Close
+                    {tr('Close')}
                   </button>
                   {newDeviceName.trim() && (
                     <button
                       onClick={handleRegisterDevice}
                       className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs transition"
                     >
-                      Save Device Name
+                      {tr('Save Device Name')}
                     </button>
                   )}
                 </div>

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { soundPack } from '../../../shared/lib/soundPack';
 import { useToast } from '../../../shared/ui/Toast';
+import { useStockLocale } from '../stockLocale';
 
 interface ScannerSettingsModalProps {
   isOpen: boolean;
@@ -21,6 +22,7 @@ interface ScannerSettingsModalProps {
 
 export const ScannerSettingsModal: React.FC<ScannerSettingsModalProps> = ({ isOpen, onClose }) => {
   const { showToast } = useToast();
+  const { dir, copy, label, isolate } = useStockLocale();
 
   const [speedThresholdMs, setSpeedThresholdMs] = useState(50);
   const [minLength, setMinLength] = useState(4);
@@ -76,21 +78,22 @@ export const ScannerSettingsModal: React.FC<ScannerSettingsModalProps> = ({ isOp
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
+    <div dir={dir} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
       <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-300 flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="bg-[#0f766e] px-6 py-4 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <Scan className="w-5 h-5 text-teal-200" />
             <div>
-              <h3 className="text-base font-extrabold">Barcode Scanner Hardware Configuration</h3>
+              <h3 className="text-base font-extrabold">{label("Barcode Scanner Hardware Configuration", "بارکوڈ اسکینر کی ترتیبات")}</h3>
               <p className="text-xs text-teal-100">
-                Tune keyboard-wedge speed thresholds, prefix/suffix rules, and test scanner latency
+                {label("Tune keyboard-wedge speed thresholds, prefix/suffix rules, and test scanner latency", "اسکینر کی رفتار اور شروع یا آخر کی علامتیں منتخب کریں، اور اسکین کی تاخیر جانچیں")}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label={copy("Close", "بند کریں")}
             className="p-1 hover:bg-white/20 rounded-full transition text-teal-100 hover:text-white"
           >
             <X className="w-5 h-5" />
@@ -102,7 +105,7 @@ export const ScannerSettingsModal: React.FC<ScannerSettingsModalProps> = ({ isOp
           <div className="p-4 bg-teal-50/60 border border-teal-200 rounded-xl space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-teal-900 flex items-center gap-1.5">
-                <Zap className="w-4 h-4 text-teal-600" /> Live Scanner Diagnostic Panel
+                <Zap className="w-4 h-4 text-teal-600" /> {label("Live Scanner Diagnostic Panel", "اسکینر کی فوری جانچ")}
               </span>
               {testResult && (
                 <span
@@ -112,34 +115,34 @@ export const ScannerSettingsModal: React.FC<ScannerSettingsModalProps> = ({ isOp
                       : 'bg-amber-100 text-amber-800'
                   }`}
                 >
-                  Detected: {testResult === 'scanner' ? 'Hardware Scanner' : 'Manual Typing'}
+                  {label("Detected:", "شناخت:")} {testResult === 'scanner' ? copy("Hardware Scanner", "بارکوڈ اسکینر") : copy("Manual Typing", "دستی اندراج")}
                 </span>
               )}
             </div>
 
             <p className="text-[11px] text-teal-800">
-              Scan any physical barcode into the box below. The engine will measure keystroke arrival intervals in milliseconds.
+              {label("Scan any physical barcode into the box below. The engine will measure keystroke arrival intervals in milliseconds.", "نیچے کوئی بارکوڈ اسکین کریں۔ کلیدوں کے درمیان وقفہ ملی سیکنڈ میں ناپا جائے گا۔")}
             </p>
 
-            <input
+            <input dir="ltr"
               type="text"
               autoFocus
               value={testInput}
               onChange={(e) => setTestInput(e.target.value)}
               onKeyDown={handleTestKeyDown}
-              placeholder="Click here and scan a barcode..."
+              placeholder={copy("Click here and scan a barcode...", "یہاں کلک کرکے بارکوڈ اسکین کریں…")}
               className="w-full bg-white border border-teal-300 rounded-xl px-3 py-2 text-xs font-bold font-mono focus:ring-2 focus:ring-teal-500 focus:outline-none"
             />
 
             {detectedSpeed !== null && (
               <div className="text-[11px] font-semibold text-teal-900 flex items-center gap-3 pt-1">
                 <span>
-                  Average Keystroke Interval:{' '}
+                  {label("Average Keystroke Interval:", "کلیدوں کا اوسط وقفہ:")}{' '}
                   <strong className="font-mono text-teal-700">{detectedSpeed} ms</strong>
                 </span>
                 <span>•</span>
                 <span>
-                  Threshold:{' '}
+                  {label("Threshold:", "حد:")}{' '}
                   <strong className="font-mono">{speedThresholdMs} ms</strong>
                 </span>
               </div>
@@ -151,13 +154,13 @@ export const ScannerSettingsModal: React.FC<ScannerSettingsModalProps> = ({ isOp
             <div>
               <div className="flex justify-between items-center mb-1">
                 <label className="text-xs font-bold text-slate-700">
-                  Wedge Speed Threshold ({speedThresholdMs} ms)
+                  {label("Wedge Speed Threshold (", "اسکینر کی رفتار کی حد (")}{speedThresholdMs} ms)
                 </label>
                 <span className="text-[11px] text-slate-500">
-                  Inputs faster than this are treated as scanner wedge
+                  {label("Inputs faster than this are treated as scanner wedge", "اس حد سے تیز اندراج کو اسکین سمجھا جائے گا")}
                 </span>
               </div>
-              <input
+              <input dir="ltr"
                 type="range"
                 min="10"
                 max="120"
@@ -171,24 +174,24 @@ export const ScannerSettingsModal: React.FC<ScannerSettingsModalProps> = ({ isOp
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Scanner Terminator (Suffix)
+                  {label("Scanner Terminator (Suffix)", "اسکین مکمل کرنے والی کلید")}
                 </label>
                 <select
                   value={suffix}
                   onChange={(e) => setSuffix(e.target.value)}
                   className="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold bg-white"
                 >
-                  <option value="enter">Enter (CR/LF) — Standard</option>
-                  <option value="tab">Tab Character</option>
-                  <option value="none">None (Speed-based timeout)</option>
+                  <option value="enter">{copy("Enter (CR/LF) — Standard", `${isolate('Enter (CR/LF)')} — معیاری`)}</option>
+                  <option value="tab">{copy("Tab Character", `${isolate('Tab')} کلید`)}</option>
+                  <option value="none">{copy("None (Speed-based timeout)", "کوئی نہیں (رفتار کی بنیاد پر وقفہ)")}</option>
                 </select>
               </div>
 
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Minimum Barcode Length
+                  {label("Minimum Barcode Length", "بارکوڈ کی کم از کم لمبائی")}
                 </label>
-                <input
+                <input dir="ltr"
                   type="number"
                   min="2"
                   max="30"
@@ -201,7 +204,7 @@ export const ScannerSettingsModal: React.FC<ScannerSettingsModalProps> = ({ isOp
 
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">
-                Unknown Barcode Behavior
+                {label("Unknown Barcode Behavior", "نامعلوم بارکوڈ پر کارروائی")}
               </label>
               <select
                 value={unknownBarcodeAction}
@@ -209,9 +212,9 @@ export const ScannerSettingsModal: React.FC<ScannerSettingsModalProps> = ({ isOp
                 className="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold bg-white"
               >
                 <option value="quick_create">
-                  Automatically open &quot;Quick Create Product&quot; modal with scanned barcode
+                  {copy("Automatically open \"Quick Create Product\" modal with scanned barcode", "اسکین شدہ بارکوڈ کے ساتھ نئی مصنوعات کا فارم خود کھولیں")}
                 </option>
-                <option value="alert_only">Alert with error sound and keep cursor in search</option>
+                <option value="alert_only">{copy("Alert with error sound and keep cursor in search", "تنبیہی آواز چلائیں اور کرسر تلاش میں رکھیں")}</option>
               </select>
             </div>
           </div>
@@ -224,18 +227,18 @@ export const ScannerSettingsModal: React.FC<ScannerSettingsModalProps> = ({ isOp
             onClick={onClose}
             className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
           >
-            Cancel
+            {label("Cancel", "منسوخ کریں")}
           </button>
           <button
             type="button"
             onClick={() => {
-              showToast('Scanner wedge settings saved', 'success');
+              showToast(copy("Scanner wedge settings saved", "اسکینر کی ترتیبات محفوظ ہو گئیں"), 'success');
               onClose();
             }}
             className="px-6 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition"
           >
             <Check className="w-4 h-4" />
-            Save Configuration
+            {label("Save Configuration", "ترتیبات محفوظ کریں")}
           </button>
         </div>
       </div>

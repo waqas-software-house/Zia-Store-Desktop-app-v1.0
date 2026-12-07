@@ -167,6 +167,33 @@ describe('invoiceService.complete()', () => {
     invoiceSvc = createInvoiceService(db);
   });
 
+  it('returns the original invoice when a checkout request is retried', () => {
+    db.exec(`CREATE TABLE invoice_requests (
+      request_id TEXT PRIMARY KEY, payload_hash TEXT NOT NULL,
+      invoice_id INTEGER NOT NULL, invoice_no INTEGER NOT NULL
+    )`);
+    const payload = {
+      requestId: 'terminal-001-sale-001',
+      invoice: {
+        series: 'INV', date: '2026-12-07T00:00:00Z', customerId: 1,
+        status: 'completed' as const, paymentType: 'cash' as const,
+        items: [{ productId: 1, description: 'Pepsi 500ml', qty: 1,
+          rateMinor: 10000, costMinor: 8000, lineDiscountMinor: 0,
+          lineTaxMinor: 0, lineTotalMinor: 10000 }],
+        totalQty: 1, subTotalMinor: 10000, discountMinor: 0,
+        taxRatePercent: 0, taxMinor: 0, grandTotalMinor: 10000,
+        paidMinor: 10000, balanceMinor: 0,
+      },
+    };
+    const first = invoiceSvc.complete(payload);
+    expect(invoiceSvc.complete(payload)).toEqual(first);
+    expect((db.prepare('SELECT COUNT(*) AS n FROM invoices').get() as any).n).toBe(1);
+    expect((db.prepare('SELECT COUNT(*) AS n FROM stock_movements').get() as any).n).toBe(1);
+    expect((db.prepare('SELECT current_stock FROM products WHERE id = 1').get() as any).current_stock).toBe(99);
+    expect(() => invoiceSvc.complete({ ...payload, invoice: { ...payload.invoice, notes: 'changed' } }))
+      .toThrow(/request ID.*different/i);
+  });
+
   // 1. Basic invoice totals
   it('calculates totals correctly: line_total = qty × rate − line_discount', () => {
     const { invoiceId, invoiceNo } = invoiceSvc.complete({

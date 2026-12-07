@@ -3,6 +3,7 @@ import React, { useRef, useState, useCallback, useEffect } from 'react';
 import { Upload, Camera, X, Image as ImageIcon, ZoomIn, Crop, Check, RotateCcw } from 'lucide-react';
 import { resolveProductImageSrc } from '../lib/productImage';
 import { appApi } from '../api';
+import { useUiStore } from '../stores/uiStore';
 
 interface ImageUploaderProps {
   value?: string;          // data/images/products/... or base64 or URL
@@ -25,6 +26,8 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
   preview = 'square',
   productSlug,
 }) => {
+  const language = useUiStore(state => state.language);
+  const copy = (en: string, ur: string) => language === 'ur' ? ur : en;
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [lightbox, setLightbox] = useState(false);
@@ -145,7 +148,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
             >
               <img
                 src={resolvedValue}
-                alt="Preview"
+                alt={copy('Preview', 'تصویر کا پیش منظر')}
                 className={`w-full h-full ${preview === 'square' ? 'object-cover' : 'object-cover'}`}
                 style={{ borderRadius: preview === 'avatar' ? '50%' : '8px' }}
               />
@@ -154,7 +157,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
                   type="button"
                   className="p-1.5 rounded-full bg-white/90 text-slate-800 hover:bg-white hover:scale-110 transition shadow-xs"
                   onClick={() => setLightbox(true)}
-                  title="Zoom / Preview"
+                  title={copy('Zoom / Preview', 'بڑا کریں / پیش منظر')}
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
                 </button>
@@ -166,7 +169,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
                     setOffset({ x: 0, y: 0 });
                     setCropSrc(resolvedValue);
                   }}
-                  title="Crop & Zoom"
+                  title={copy('Crop & Zoom', 'کاٹیں اور بڑا کریں')}
                 >
                   <Crop className="w-3.5 h-3.5" />
                 </button>
@@ -174,7 +177,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
                   type="button"
                   className="p-1.5 rounded-full bg-rose-600 text-white hover:bg-rose-700 hover:scale-110 transition shadow-xs"
                   onClick={() => onChange(null)}
-                  title="Remove image"
+                  title={copy('Remove image', 'تصویر ہٹائیں')}
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -188,7 +191,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
                 className="px-2.5 py-1 text-[11px] font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 rounded-lg border border-blue-200 dark:border-blue-800 transition flex items-center gap-1.5 whitespace-nowrap shadow-2xs"
               >
                 <Upload className="w-3 h-3 shrink-0" />
-                <span>Replace</span>
+                <span lang={language}>{copy('Replace', 'تبدیل کریں')}</span>
               </button>
               <button
                 type="button"
@@ -200,7 +203,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
                 className="px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 rounded-lg border border-emerald-200 dark:border-emerald-800 transition flex items-center gap-1.5 whitespace-nowrap shadow-2xs"
               >
                 <Crop className="w-3 h-3 shrink-0" />
-                <span>Crop / Zoom</span>
+                <span lang={language}>{copy('Crop / Zoom', 'کاٹیں / بڑا کریں')}</span>
               </button>
               <button
                 type="button"
@@ -208,7 +211,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
                 className="px-2.5 py-1 text-[11px] font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 rounded-lg border border-rose-200 dark:border-rose-800 transition flex items-center gap-1.5 whitespace-nowrap shadow-2xs"
               >
                 <X className="w-3 h-3 shrink-0" />
-                <span>Remove</span>
+                <span lang={language}>{copy('Remove', 'ہٹائیں')}</span>
               </button>
             </div>
           </div>
@@ -230,16 +233,16 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
               <div className="flex flex-col items-center gap-1 pointer-events-none">
                 <ImageIcon className="w-5 h-5 text-slate-400" />
                 <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                  {dragging ? 'Drop image here' : 'Drag & Drop or Upload Photo'}
+                  <span lang={language}>{dragging ? copy('Drop image here', 'تصویر یہاں چھوڑیں') : copy('Drag & Drop or Upload Photo', 'تصویر گھسیٹیں یا اپ لوڈ کریں')}</span>
                 </p>
-                <p className="text-[9.5px] text-slate-400">JPG, PNG, WebP · Auto-optimized & cropped</p>
+                <p className="text-[9.5px] text-slate-400"><span dir="ltr" className="font-mono">JPG, PNG, WebP</span> · <span lang={language}>{copy('Auto-optimized & cropped', 'خودکار اصلاح اور تراش')}</span></p>
               </div>
             </div>
 
             <button
               type="button"
               className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-slate-800 transition shrink-0"
-              title="Capture from camera"
+              title={copy('Capture from camera', 'کیمرے سے تصویر لیں')}
               onClick={() => {
                 if (inputRef.current) {
                   inputRef.current.setAttribute('capture', 'environment');
@@ -278,7 +281,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
             <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-white">
                 <Crop className="w-4 h-4 text-emerald-500" />
-                Crop, Zoom & Optimize Product Photo
+                <span lang={language}>{copy('Crop, Zoom & Optimize Product Photo', 'تصویر کاٹیں، بڑی کریں اور بہتر بنائیں')}</span>
               </div>
               <button
                 type="button"
@@ -301,7 +304,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
                 <img
                   ref={cropImgRef}
                   src={cropSrc}
-                  alt="Crop preview"
+                  alt={copy('Crop preview', 'تراشی ہوئی تصویر کا پیش منظر')}
                   crossOrigin="anonymous"
                   draggable={false}
                   className="absolute top-1/2 left-1/2 max-w-none pointer-events-none"
@@ -327,7 +330,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
               </div>
 
               <div className="w-full flex items-center gap-3">
-                <span className="text-xs font-bold text-slate-600 dark:text-slate-300 shrink-0">Zoom</span>
+                <span className="text-xs font-bold text-slate-600 dark:text-slate-300 shrink-0" lang={language}>{copy('Zoom', 'بڑا کریں')}</span>
                 <input
                   type="range"
                   min={1}
@@ -347,13 +350,13 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
                     setOffset({ x: 0, y: 0 });
                   }}
                   className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
-                  title="Reset position"
+                  title={copy('Reset position', 'مقام دوبارہ مقرر کریں')}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </button>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Drag image to center. Saved locally as compressed 640×640 JPEG in <code className="font-mono">data/images/products/</code>.
+                <span lang={language}>{copy('Drag image to center. Saved locally as compressed 640×640 JPEG in', 'تصویر کو درمیان میں لائیں۔ فائل مقامی طور پر محفوظ ہو گی:')}</span> <code dir="ltr" className="font-mono">data/images/products/</code>
               </p>
             </div>
 
@@ -364,7 +367,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
                 onClick={() => setCropSrc(null)}
                 className="px-3.5 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                Cancel
+                <span lang={language}>{copy('Cancel', 'منسوخ کریں')}</span>
               </button>
               <button
                 type="button"
@@ -373,7 +376,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
                 className="px-4 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-sm disabled:opacity-60"
               >
                 <Check className="w-3.5 h-3.5" />
-                {saving ? 'Saving...' : 'Save Optimized Photo'}
+                <span lang={language}>{saving ? copy('Saving...', 'محفوظ ہو رہی ہے…') : copy('Save Optimized Photo', 'بہتر تصویر محفوظ کریں')}</span>
               </button>
             </div>
           </div>
@@ -389,7 +392,7 @@ export const ImageUploader: React.FC<ImageUploaderProps> = ({
           <div className="relative" onClick={(e) => e.stopPropagation()}>
             <img
               src={resolvedValue}
-              alt="Full view"
+              alt={copy('Full view', 'مکمل تصویر')}
               className="max-w-[80vw] max-h-[80vh] rounded-2xl shadow-2xl border border-white/20 bg-white"
             />
             <button

@@ -34,13 +34,14 @@ import { ReverseSaleModal } from './components/ReverseSaleModal';
 import { InvoiceSearchModal } from './components/InvoiceSearchModal';
 import { QuickCustomerModal } from './components/QuickCustomerModal';
 import { ProductImage3D } from '../../shared/ui/ProductImage3D';
+import { useModalEscape } from '../../shared/lib/modalStack';
 import { QuantityPickerModal } from './components/QuantityPickerModal';
 import { PosSettingsModal } from './components/PosSettingsModal';
 import { ManagerPinModal } from './components/ManagerPinModal';
 import { DiscountModal } from './components/DiscountModal';
 import { ShortcutCheatSheetModal } from './components/ShortcutCheatSheetModal';
 import { useKeyboardShortcuts } from '../../shared/hooks/useKeyboardShortcuts';
-import { useI18n } from '../../shared/hooks/useI18n';
+import { PosValue, usePosLocale } from './posLocale';
 import { appApi } from '../../shared/api';
 import { useSoundStore } from '../../shared/stores/soundStore';
 import { usePosSettingsStore } from '../../shared/stores/posSettingsStore';
@@ -114,7 +115,7 @@ export const PosScreen: React.FC = () => {
     priceTier,
   } = currentTab;
 
-  const { t } = useI18n();
+  const { t, copy, label, dir, ur } = usePosLocale();
   const { playSound } = useSoundStore();
   const { allowPriceOverrideWithPin, focusBarcodeInput, roundGrandTotal } = usePosSettingsStore();
   const { showToast } = useToast();
@@ -218,6 +219,20 @@ export const PosScreen: React.FC = () => {
   const [qtyPickerProduct, setQtyPickerProduct] = useState<Product | null>(null);
   const [isQtyPickerOpen, setIsQtyPickerOpen] = useState(false);
 
+  // Nested-safe global Escape (Esc): closes ONLY the topmost dialog; cart, discounts & invoice data are untouched
+  useModalEscape(isHoldOpen, () => setIsHoldOpen(false));
+  useModalEscape(isCustomerInfoOpen, () => setIsCustomerInfoOpen(false));
+  useModalEscape(isAddProductOpen, () => setIsAddProductOpen(false));
+  useModalEscape(isSearchProductsOpen, () => setIsSearchProductsOpen(false));
+  useModalEscape(isReverseSaleOpen, () => setIsReverseSaleOpen(false));
+  useModalEscape(isInvoiceSearchOpen, () => setIsInvoiceSearchOpen(false));
+  useModalEscape(isQuickCustomerOpen, () => setIsQuickCustomerOpen(false));
+  useModalEscape(isShortcutSheetOpen, () => setIsShortcutSheetOpen(false));
+  useModalEscape(isQtyPickerOpen, () => setIsQtyPickerOpen(false));
+  useModalEscape(isPosSettingsOpen, () => setIsPosSettingsOpen(false));
+  useModalEscape(isOpenRegisterModalOpen, () => setIsOpenRegisterModalOpen(false));
+  useModalEscape(isPinModalOpen, () => setIsPinModalOpen(false));
+
   // Live Digital Weighing Scale (RS-232 / USB / Bluetooth Web Serial)
   const [posScaleHandle, setPosScaleHandle] = useState<ScaleConnectionHandle | null>(null);
   const [posScaleReading, setPosScaleReading] = useState<ScaleReading | null>(null);
@@ -231,19 +246,19 @@ export const PosScreen: React.FC = () => {
   const handleScaleAction = async () => {
     if (!posScaleHandle) {
       if (!isWebSerialSupported()) {
-        showToast('Connect a USB/RS-232 scale in Settings → Printer & Hardware', 'info');
+        showToast(copy("Connect a USB/RS-232 scale in Settings → Printer & Hardware", "ترتیبات میں پرنٹر اور ہارڈویئر کے تحت USB/RS-232 ترازو جوڑیں"), 'info');
         return;
       }
       try {
         const handle = await connectSerialScale(
           { baudRate: 9600 },
           (reading) => setPosScaleReading(reading),
-          (err) => showToast(`Scale error: ${err.message}`, 'error')
+          (err) => showToast(copy(`Scale error: ${err.message}`, `ترازو کی خرابی: ${err.message}`), 'error')
         );
         setPosScaleHandle(handle);
-        showToast('Digital weighing scale connected to POS!', 'success');
+        showToast(copy("Digital weighing scale connected to POS!", "ڈیجیٹل ترازو منسلک ہو گیا۔"), 'success');
       } catch (err: any) {
-        showToast(err?.message || 'Scale connection cancelled', 'info');
+        showToast(err?.message || copy("Scale connection cancelled", "ترازو کا کنکشن منسوخ کیا گیا۔"), 'info');
       }
       return;
     }
@@ -253,10 +268,10 @@ export const PosScreen: React.FC = () => {
       const targetItem = items[selectedRowIndex] || items[items.length - 1];
       setItemQty(targetItem.productId, posScaleReading.weightKg);
       playSound('scanSuccess');
-      showToast(`Applied ${posScaleReading.weightKg.toFixed(3)} kg to ${targetItem.description}`, 'success');
+      showToast(copy(`Applied ${posScaleReading.weightKg.toFixed(3)} kg to ${targetItem.description}`, `${targetItem.description} پر ${posScaleReading.weightKg.toFixed(3)} kg وزن لگا دیا گیا۔`), 'success');
       refocusScanner();
     } else {
-      showToast('Place item on scale & select a cart row to apply weight', 'info');
+      showToast(copy("Place item on scale & select a cart row to apply weight", "آئٹم ترازو پر رکھیں اور وزن لگانے کے لیے کارٹ کی سطر منتخب کریں۔"), 'info');
     }
   };
 
@@ -313,7 +328,7 @@ export const PosScreen: React.FC = () => {
       );
       if (res.ok) {
         playSound('tileClick');
-        showToast('Cash register shift opened! POS unlocked.', 'success');
+        showToast(copy("Cash register shift opened! POS unlocked.", "کیش رجسٹر کی شفٹ کھل گئی۔ پوائنٹ آف سیل دستیاب ہے۔"), 'success');
         setRegisterShift(
           res.data || {
             id: Date.now(),
@@ -327,10 +342,10 @@ export const PosScreen: React.FC = () => {
         if (curRes.ok && curRes.data) setRegisterShift(curRes.data);
         refocusScanner();
       } else {
-        showToast(res.error || 'Failed to open register', 'error');
+        showToast(res.error || copy("Failed to open register", "رجسٹر نہیں کھل سکا۔"), 'error');
       }
     } catch (err: any) {
-      showToast(err?.message || 'Failed to open register shift', 'error');
+      showToast(err?.message || copy("Failed to open register shift", "رجسٹر کی شفٹ نہیں کھل سکی۔"), 'error');
     } finally {
       setIsOpeningShift(false);
     }
@@ -391,7 +406,7 @@ export const PosScreen: React.FC = () => {
   const handleAddProduct = useCallback(
     (p: Product, qty = 1) => {
       if (readMode) {
-        showToast('Read Mode is active', 'info');
+        showToast(copy("Read Mode is active", "صرف مطالعہ کا موڈ فعال ہے۔"), 'info');
         return;
       }
       if (blockNegativeStock && p.trackStock !== false) {
@@ -399,7 +414,7 @@ export const PosScreen: React.FC = () => {
         if (p.currentStock <= 0 || existingInCart + qty > p.currentStock) {
           playSound('notFoundError');
           showToast(
-            `Insufficient stock for "${p.name}" (Available: ${p.currentStock})`,
+            copy(`Insufficient stock for "${p.name}" (Available: ${p.currentStock})`, `${p.name} کا اسٹاک ناکافی ہے۔ دستیاب: ${p.currentStock}`),
             'error'
           );
           return;
@@ -418,7 +433,7 @@ export const PosScreen: React.FC = () => {
   const handlePrintReceipt = async () => {
     if (isPrintingReceipt) return;
     if (items.length === 0) {
-      showToast('Cart is empty — add items to print receipt', 'info');
+      showToast(copy("Cart is empty — add items to print receipt", "کارٹ خالی ہے۔ رسید پرنٹ کرنے سے پہلے اشیا شامل کریں۔"), 'info');
       return;
     }
     setIsPrintingReceipt(true);
@@ -437,12 +452,12 @@ export const PosScreen: React.FC = () => {
       });
       if (res.success) {
         playSound('scanSuccess');
-        showToast('Receipt printed successfully!', 'success');
+        showToast(copy("Receipt printed successfully!", "رسید پرنٹ ہو گئی۔"), 'success');
       } else {
-        showToast(res.error || 'Failed to print receipt', 'error');
+        showToast(res.error || copy("Failed to print receipt", "رسید پرنٹ نہیں ہو سکی۔"), 'error');
       }
     } catch (err: any) {
-      showToast(err?.message || 'Print error', 'error');
+      showToast(err?.message || copy("Print error", "پرنٹ کرنے میں خرابی ہوئی۔"), 'error');
     } finally {
       setIsPrintingReceipt(false);
       refocusScanner();
@@ -463,7 +478,7 @@ export const PosScreen: React.FC = () => {
     onNewInvoice: () => {
       newInvoice();
       playSound('tileClick');
-      showToast('New invoice started (F1)', 'info');
+      showToast(copy("New invoice started (F1)", "نئی انوائس شروع ہو گئی (F1)۔"), 'info');
       refocusScanner();
     },
     onReturnSale: () => setIsReverseSaleOpen(true),
@@ -472,14 +487,14 @@ export const PosScreen: React.FC = () => {
       const nextTier = priceTier === 'retail' ? 'wholesale' : 'retail';
       setPriceTier(nextTier, products);
       playSound('tileClick');
-      showToast(`Switched to ${nextTier.toUpperCase()} rate (F4)`, 'info');
+      showToast(copy(`Switched to ${nextTier.toUpperCase()} rate (F4)`, `${nextTier === 'wholesale' ? 'تھوک' : 'پرچون'} قیمت منتخب ہو گئی (F4)۔`), 'info');
     },
     onPrintReceipt: () => handlePrintReceipt(),
     onHoldInvoice: () => {
       if (items.length > 0) {
         holdInvoice();
         playSound('hold');
-        showToast('Invoice held (F8)', 'info');
+        showToast(copy("Invoice held (F8)", "انوائس روک دی گئی (F8)۔"), 'info');
         refocusScanner();
       } else {
         setIsHoldOpen(true);
@@ -491,7 +506,7 @@ export const PosScreen: React.FC = () => {
         setIsPaymentOpen(true);
       } else {
         playSound('notFoundError');
-        showToast('Add items before payment', 'info');
+        showToast(copy("Add items before payment", "ادائیگی سے پہلے اشیا شامل کریں۔"), 'info');
       }
     },
     onCreditSale: () => {
@@ -499,15 +514,15 @@ export const PosScreen: React.FC = () => {
         setIsPaymentOpen(true);
       } else {
         playSound('notFoundError');
-        showToast('Add items before credit sale', 'info');
+        showToast(copy("Add items before credit sale", "ادھار فروخت سے پہلے اشیا شامل کریں۔"), 'info');
       }
     },
     onDeleteItem: () => {
       if (items.length > 0) {
         const item = items[selectedRowIndex] || items[items.length - 1];
         openConfirm({
-          title: 'Remove Item?',
-          message: `Remove "${item.description}" from the invoice?`,
+          title: copy("Remove Item?", "آئٹم ہٹائیں؟"),
+          message: copy(`Remove "${item.description}" from the invoice?`, `${item.description} کو انوائس سے ہٹائیں؟`),
           confirmLabel: 'Remove',
           variant: 'danger',
           onConfirm: () => {
@@ -522,7 +537,7 @@ export const PosScreen: React.FC = () => {
     onUndo: () => {
       if (undoLastChange()) {
         playSound('tileClick');
-        showToast('Undid last change (Ctrl+Z)', 'info');
+        showToast(copy("Undid last change (Ctrl+Z)", "آخری تبدیلی واپس لے لی گئی (Ctrl+Z)۔"), 'info');
       }
     },
     onFocusBarcode: () => {
@@ -610,7 +625,7 @@ export const PosScreen: React.FC = () => {
   // Edit rate with PIN check
   const handleEditRate = (item: PosLineItem) => {
     const promptRate = () => {
-      const val = prompt(`Enter new unit rate for ${item.description} (PKR):`, String(toMajor(item.rateMinor)));
+      const val = prompt(copy(`Enter new unit rate for ${item.description} (PKR):`, `${item.description} کی نئی فی اکائی قیمت (PKR) درج کریں:`), String(toMajor(item.rateMinor)));
       if (val !== null) {
         const rateMinor = toMinor(parseFloat(val) || 0);
         setItemRate(item.productId, rateMinor);
@@ -619,8 +634,8 @@ export const PosScreen: React.FC = () => {
       refocusScanner();
     };
     if (allowPriceOverrideWithPin) {
-      setPinActionTitle('Unit Rate Override');
-      setPinActionReason(`Modifying rate for "${item.description}" requires supervisor PIN.`);
+      setPinActionTitle(copy("Unit Rate Override", "فی اکائی قیمت بدلیں"));
+      setPinActionReason(copy(`Modifying rate for "${item.description}" requires supervisor PIN.`, `${item.description} کی قیمت بدلنے کے لیے نگران کا پن درکار ہے۔`));
       setPinSuccessCallback(() => promptRate);
       setIsPinModalOpen(true);
     } else {
@@ -662,18 +677,18 @@ export const PosScreen: React.FC = () => {
 
   // Edit VAT %
   const handleAddTaxPrompt = () => {
-    const input = prompt('Enter VAT / Tax percentage (%):', String(taxRatePercent || 0));
+    const input = prompt(copy("Enter VAT / Tax percentage (%):", "ٹیکس کی شرح (%) درج کریں:"), String(taxRatePercent || 0));
     if (input !== null) {
       const pct = Math.max(0, Math.min(100, parseFloat(input) || 0));
       setTaxRate(pct);
       playSound('tileClick');
-      showToast(`VAT set to ${pct.toFixed(2)}%`, 'info');
+      showToast(copy(`VAT set to ${pct.toFixed(2)}%`, `ٹیکس کی شرح ${pct.toFixed(2)}% مقرر کر دی گئی۔`), 'info');
     }
     refocusScanner();
   };
 
   return (
-    <div className="flex-1 flex overflow-hidden bg-[#EEF2FA] dark:bg-transparent p-2.5 gap-2.5 select-none relative min-h-0">
+    <div dir={dir} className="flex-1 flex overflow-hidden bg-[#EEF2FA] dark:bg-transparent p-2.5 gap-2.5 select-none relative min-h-0">
       {/* ═══ REGISTER SHIFT LOCKED OVERLAY ════════════════════════════════ */}
       {!registerShift && (
         <div className="absolute inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
@@ -681,9 +696,9 @@ export const PosScreen: React.FC = () => {
             <div className="w-14 h-14 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-300 flex items-center justify-center text-amber-600 mb-3">
               <Lock className="w-7 h-7" />
             </div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Register Shift Closed</h3>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">{label("Register Shift Closed", "کیش رجسٹر کی شفٹ بند ہے")}</h3>
             <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
-              Open your cash drawer and record the starting float to unlock POS.
+              {label("Open your cash drawer and record the starting float to unlock POS.", "پوائنٹ آف سیل کھولنے کے لیے نقد دراز کی ابتدائی رقم درج کریں۔")}
             </p>
             <button
               type="button"
@@ -691,7 +706,7 @@ export const PosScreen: React.FC = () => {
               className="mt-5 w-full h-11 bg-[#0B7A4B] hover:bg-[#09633D] text-white font-bold text-sm rounded-lg shadow transition flex items-center justify-center gap-2 cursor-pointer"
             >
               <Banknote className="w-5 h-5" />
-              <span>Open Register &amp; Unlock POS</span>
+              <span>{label("Open Register & Unlock POS", "رجسٹر اور پوائنٹ آف سیل کھولیں")}</span>
             </button>
           </div>
         </div>
@@ -712,13 +727,13 @@ export const PosScreen: React.FC = () => {
                   type="button"
                   onClick={() => setIsInvoiceSearchOpen(true)}
                   className="text-[#1E3A8A] dark:text-blue-400 hover:text-blue-700 cursor-pointer shrink-0"
-                  title="Search Invoices"
-                  aria-label="Search Invoices"
+                  title={copy("Search Invoices", "انوائسز تلاش کریں")}
+                  aria-label={copy("Search Invoices", "انوائسز تلاش کریں")}
                 >
                   <Search className="w-4 h-4" />
                 </button>
                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
-                  {t('invoiceNo')}:
+                  {label(t('invoiceNo'), t('invoiceNo'))}:
                 </span>
                 <span dir="ltr" className="text-base font-extrabold font-mono text-slate-900 dark:text-white">
                   {invoiceNo}
@@ -734,9 +749,10 @@ export const PosScreen: React.FC = () => {
               <div className="flex items-center px-2.5 h-9 gap-2 relative">
                 <Search className="w-4 h-4 text-[#1E3A8A] dark:text-blue-400 shrink-0" />
                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
-                  Products:
+                  {label("Products:", "مصنوعات:")}
                 </span>
                 <input
+                  dir="auto"
                   type="text"
                   value={productQuery}
                   onChange={(e) => setProductQuery(e.target.value)}
@@ -749,7 +765,7 @@ export const PosScreen: React.FC = () => {
                       setProductQuery('');
                     }
                   }}
-                  placeholder="Type product name..."
+                  placeholder={copy("Type product name...", "پروڈکٹ کا نام لکھیں…")}
                   className="flex-1 bg-transparent text-sm font-medium text-slate-900 dark:text-white focus:outline-none min-w-0"
                 />
                 {productQuery && (
@@ -757,14 +773,14 @@ export const PosScreen: React.FC = () => {
                     type="button"
                     onClick={() => setProductQuery('')}
                     className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                    aria-label="Clear product search"
+                    aria-label={copy("Clear product search", "پروڈکٹ کی تلاش صاف کریں")}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
 
                 {productSearchMatches.length > 0 && (
-                  <div className="absolute left-0 right-0 top-full mt-0.5 bg-white dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-700 rounded-md shadow-xl z-50 max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
+                  <div className="absolute start-0 end-0 top-full mt-0.5 bg-white dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-700 rounded-md shadow-xl z-50 max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
                     {productSearchMatches.map((p) => (
                       <button
                         key={p.id}
@@ -773,7 +789,7 @@ export const PosScreen: React.FC = () => {
                           handleAddProduct(p, 1);
                           setProductQuery('');
                         }}
-                        className="w-full px-3 py-2 text-left hover:bg-[#EEF2FC] dark:hover:bg-slate-700 flex items-center justify-between gap-2 cursor-pointer"
+                        className="w-full px-3 py-2 text-start hover:bg-[#EEF2FC] dark:hover:bg-slate-700 flex items-center justify-between gap-2 cursor-pointer"
                       >
                         <div className="min-w-0">
                           <div className="text-sm font-bold text-slate-900 dark:text-white truncate">{p.name}</div>
@@ -783,11 +799,11 @@ export const PosScreen: React.FC = () => {
                             </div>
                           )}
                         </div>
-                        <div className="text-right shrink-0">
+                        <div className="text-end shrink-0">
                           <div className="text-sm font-mono font-bold text-[#0B7A4B] dark:text-emerald-400">
                             Rs {formatPosNumber(p.salePriceMinor)}
                           </div>
-                          <div className="text-xs text-slate-500">Stock: {p.currentStock}</div>
+                          <div className="text-xs text-slate-500">{label("Stock:", "اسٹاک:")} {p.currentStock}</div>
                         </div>
                       </button>
                     ))}
@@ -799,15 +815,16 @@ export const PosScreen: React.FC = () => {
               <div className="flex items-center px-2.5 h-10 gap-2">
                 <BarcodeIcon className="w-5 h-5 text-[#15803D] shrink-0" />
                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 shrink-0">
-                  Barcode:
+                  {label("Barcode:", "بارکوڈ:")}
                 </span>
                 <form onSubmit={handleBarcodeSubmit} className="flex-1 min-w-0">
                   <input
+                    dir="ltr"
                     ref={barcodeInputRef}
                     type="text"
                     value={barcodeInput}
                     onChange={(e) => setBarcodeInput(e.target.value)}
-                    placeholder="Scan barcode..."
+                    placeholder={copy("Scan barcode...", "بارکوڈ اسکین کریں…")}
                     className={`w-full h-7 px-2 rounded bg-white dark:bg-slate-900 border text-sm font-bold font-mono text-slate-900 dark:text-white focus:outline-none transition ${
                       scanStatus === 'success'
                         ? 'border-green-600 ring-2 ring-green-400/40'
@@ -824,7 +841,7 @@ export const PosScreen: React.FC = () => {
                     onChange={(e) => setAutoQty(e.target.checked)}
                     className="w-3.5 h-3.5 rounded accent-[#1D6CE0] cursor-pointer"
                   />
-                  <span>Auto Qty</span>
+                  <span>{label("Auto Qty", "خودکار مقدار")}</span>
                 </label>
 
                 <button
@@ -837,13 +854,13 @@ export const PosScreen: React.FC = () => {
                   }`}
                   title={
                     posScaleHandle
-                      ? 'Click to apply live scale weight to selected cart item'
-                      : 'Connect RS-232 / USB Digital Weighing Scale'
+                      ? copy("Click to apply live scale weight to selected cart item", "منتخب آئٹم پر ترازو کا موجودہ وزن لگائیں")
+                      : copy("Connect RS-232 / USB Digital Weighing Scale", "RS-232 / USB ڈیجیٹل ترازو جوڑیں")
                   }
                 >
                   <Scale className="w-3.5 h-3.5 shrink-0" />
                   <span dir="ltr" className="font-mono">
-                    {posScaleReading ? `${posScaleReading.weightKg.toFixed(2)}kg` : 'Scale'}
+                    {posScaleReading ? `${posScaleReading.weightKg.toFixed(2)}kg` : label('Scale', 'ترازو')}
                   </span>
                 </button>
               </div>
@@ -855,8 +872,8 @@ export const PosScreen: React.FC = () => {
                 type="button"
                 onClick={() => cycleTab(-1)}
                 className="flex-1 w-full flex items-center justify-center text-[#1E3A8A] dark:text-slate-200 hover:bg-[#CBD6F5] dark:hover:bg-slate-600 cursor-pointer"
-                title="Previous Bill Tab"
-                aria-label="Previous Bill Tab"
+                title={copy("Previous Bill Tab", "پچھلی انوائس")}
+                aria-label={copy("Previous Bill Tab", "پچھلی انوائس")}
               >
                 <ChevronUp className="w-4 h-4" strokeWidth={2.5} />
               </button>
@@ -864,8 +881,8 @@ export const PosScreen: React.FC = () => {
                 type="button"
                 onClick={() => cycleTab(1)}
                 className="flex-1 w-full flex items-center justify-center text-[#1E3A8A] dark:text-slate-200 hover:bg-[#CBD6F5] dark:hover:bg-slate-600 cursor-pointer"
-                title="Next Bill Tab"
-                aria-label="Next Bill Tab"
+                title={copy("Next Bill Tab", "اگلی انوائس")}
+                aria-label={copy("Next Bill Tab", "اگلی انوائس")}
               >
                 <ChevronDown className="w-4 h-4" strokeWidth={2.5} />
               </button>
@@ -883,23 +900,23 @@ export const PosScreen: React.FC = () => {
                 onClick={() => {
                   newInvoice();
                   playSound('tileClick');
-                  showToast('New invoice started (F1)', 'info');
+                  showToast(copy("New invoice started (F1)", "نئی انوائس شروع ہو گئی (F1)۔"), 'info');
                   refocusScanner();
                 }}
                 className="bg-gradient-to-b from-emerald-500 to-emerald-700 hover:from-emerald-400 hover:to-emerald-600 active:scale-[0.98] text-white font-extrabold text-sm rounded-xl border border-emerald-300/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_6px_14px_-4px_rgba(16,185,129,0.55)] transition flex flex-col items-center justify-center leading-tight cursor-pointer px-2"
-                title="Start New Invoice (F1)"
+                title={copy("Start New Invoice (F1)", "نئی انوائس شروع کریں (F1)")}
               >
-                <span>New</span>
-                <span>Invoice</span>
+                <span>{label("New", "نئی")}</span>
+                <span>{label("Invoice", "انوائس")}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setIsReverseSaleOpen(true)}
                 className="bg-gradient-to-b from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 active:scale-[0.98] text-white font-extrabold text-sm rounded-xl border border-amber-300/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_6px_14px_-4px_rgba(245,158,11,0.55)] transition flex flex-col items-center justify-center leading-tight cursor-pointer px-2"
-                title="Reverse / Return Sale (F2)"
+                title={copy("Reverse / Return Sale (F2)", "فروخت واپس کریں (F2)")}
               >
-                <span>Reverse</span>
-                <span>Sale</span>
+                <span>{label("Reverse", "فروخت")}</span>
+                <span>{label("Sale", "واپس کریں")}</span>
               </button>
             </div>
           </div>
@@ -908,15 +925,15 @@ export const PosScreen: React.FC = () => {
         {/* 2. CART TABLE (3D Frosted Glass Container) */}
         <div className="flex-1 bg-white/95 dark:bg-slate-950/65 backdrop-blur-xl rounded-xl border border-[#CBD5E1] dark:border-white/15 overflow-hidden flex flex-col min-h-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_30px_-10px_rgba(0,0,0,0.5)]">
           <div className="flex-1 overflow-y-auto min-h-0">
-            <table className="w-full border-collapse text-left">
+            <table className="w-full border-collapse text-start">
               <thead className="sticky top-0 bg-[#DCE3F7] dark:bg-gradient-to-r dark:from-slate-900/95 dark:via-blue-950/95 dark:to-slate-900/95 text-[#0F172A] dark:text-amber-200 text-xs font-extrabold uppercase tracking-wider border-b border-[#C5D0EC] dark:border-white/15 z-10">
                 <tr>
                   <th className="py-2.5 px-3 w-10 text-center">#</th>
-                  <th className="py-2.5 px-3">Description</th>
+                  <th className="py-2.5 px-3">{label("Description", "تفصیل")}</th>
                   <th className="py-2.5 px-1 w-10 text-center" />
-                  <th className="py-2.5 px-3 w-20 text-right">Qty</th>
-                  <th className="py-2.5 px-3 w-24 text-right">Rate</th>
-                  <th className="py-2.5 px-3 w-28 text-right">Total</th>
+                  <th className="py-2.5 px-3 w-20 text-end">{label("Qty", "مقدار")}</th>
+                  <th className="py-2.5 px-3 w-24 text-end">{label("Rate", "قیمت")}</th>
+                  <th className="py-2.5 px-3 w-28 text-end">{label("Total", "کل رقم")}</th>
                   <th className="py-2.5 px-2 w-10 text-center" />
                 </tr>
               </thead>
@@ -924,7 +941,7 @@ export const PosScreen: React.FC = () => {
                 {items.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-16 text-center text-slate-500 dark:text-slate-400 text-sm">
-                      Scan a barcode or select a product from the right panel to start billing.
+                      {label("Scan a barcode or select a product from the right panel to start billing.", "بلنگ شروع کرنے کے لیے بارکوڈ اسکین کریں یا مصنوعات کی فہرست سے پروڈکٹ منتخب کریں۔")}
                     </td>
                   </tr>
                 ) : (
@@ -969,7 +986,7 @@ export const PosScreen: React.FC = () => {
                                   setDiscountModalScope('line');
                                   setIsDiscountModalOpen(true);
                                 }}
-                                title="Apply / Edit Item Discount"
+                                title={copy("Apply / Edit Item Discount", "آئٹم کی رعایت لگائیں یا بدلیں")}
                                 className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
                                   item.lineDiscountMinor > 0
                                     ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700'
@@ -986,9 +1003,9 @@ export const PosScreen: React.FC = () => {
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setItemLineDiscount(item.productId, 0);
-                                    showToast(`Removed discount on ${item.description}`, 'info');
+                                    showToast(copy(`Removed discount on ${item.description}`, `${item.description} کی رعایت ہٹا دی گئی۔`), 'info');
                                   }}
-                                  title="Remove Item Discount"
+                                  title={copy("Remove Item Discount", "آئٹم کی رعایت ہٹائیں")}
                                   className="p-0.5 rounded text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-950/50 cursor-pointer"
                                 >
                                   <X className="w-3 h-3" />
@@ -1009,7 +1026,7 @@ export const PosScreen: React.FC = () => {
                               ) {
                                 playSound('notFoundError');
                                 showToast(
-                                  `Max stock reached for "${item.description}" (${item.availableStock})`,
+                                  copy(`Max stock reached for "${item.description}" (${item.availableStock})`, `${item.description} کا تمام دستیاب اسٹاک شامل ہو چکا ہے (${item.availableStock})۔`),
                                   'error'
                                 );
                                 return;
@@ -1018,14 +1035,15 @@ export const PosScreen: React.FC = () => {
                               playSound('qtyChange');
                             }}
                             className="w-6 h-6 rounded-full bg-[#1D6CE0] hover:bg-[#1557B8] active:scale-95 text-white inline-flex items-center justify-center shadow-2xs cursor-pointer transition"
-                            title="Increase Qty"
-                            aria-label={`Increase quantity for ${item.description}`}
+                            title={copy("Increase Qty", "مقدار بڑھائیں")}
+                            aria-label={copy(`Increase quantity for ${item.description}`, `${item.description} کی مقدار بڑھائیں`)}
                           >
                             <Plus className="w-3.5 h-3.5" strokeWidth={3} />
                           </button>
                         </td>
-                        <td className="py-2 px-3 text-right font-mono text-sm font-semibold text-slate-900 dark:text-white">
+                        <td className="py-2 px-3 text-end font-mono text-sm font-semibold text-slate-900 dark:text-white">
                           <input
+                            dir="ltr"
                             type="number"
                             step="1"
                             value={item.qty}
@@ -1037,11 +1055,11 @@ export const PosScreen: React.FC = () => {
                                 playSound('qtyChange');
                               }
                             }}
-                            className="w-16 text-right bg-transparent font-mono font-semibold text-sm text-slate-900 dark:text-white focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-1 focus:ring-blue-500 rounded px-1"
-                            aria-label={`Quantity for ${item.description}`}
+                            className="w-16 text-end bg-transparent font-mono font-semibold text-sm text-slate-900 dark:text-white focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:ring-1 focus:ring-blue-500 rounded px-1"
+                            aria-label={copy(`Quantity for ${item.description}`, `${item.description} کی مقدار`)}
                           />
                         </td>
-                        <td className="py-2 px-3 text-right font-mono text-sm font-semibold text-slate-800 dark:text-slate-200">
+                        <td className="py-2 px-3 text-end font-mono text-sm font-semibold text-slate-800 dark:text-slate-200">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -1049,12 +1067,12 @@ export const PosScreen: React.FC = () => {
                               handleEditRate(item);
                             }}
                             className="hover:text-blue-600 hover:underline cursor-pointer"
-                            title="Click to edit rate"
+                            title={copy("Click to edit rate", "قیمت بدلنے کے لیے کلک کریں")}
                           >
                             {formatMoney(item.rateMinor, 2)}
                           </button>
                         </td>
-                        <td className="py-2 px-3 text-right font-mono text-sm font-bold text-[#0F172A] dark:text-white">
+                        <td className="py-2 px-3 text-end font-mono text-sm font-bold text-[#0F172A] dark:text-white">
                           {formatMoney(item.lineTotalMinor, 2)}
                         </td>
                         <td className="py-2 px-2 text-center">
@@ -1064,8 +1082,8 @@ export const PosScreen: React.FC = () => {
                               e.stopPropagation();
                               if (item.qty <= 1) {
                                 openConfirm({
-                                  title: 'Remove Item?',
-                                  message: `Remove "${item.description}" from the invoice?`,
+                                  title: copy("Remove Item?", "آئٹم ہٹائیں؟"),
+                                  message: copy(`Remove "${item.description}" from the invoice?`, `${item.description} کو انوائس سے ہٹائیں؟`),
                                   confirmLabel: 'Remove',
                                   variant: 'danger',
                                   onConfirm: () => {
@@ -1081,8 +1099,8 @@ export const PosScreen: React.FC = () => {
                               }
                             }}
                             className="w-6 h-6 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] active:scale-95 text-white inline-flex items-center justify-center shadow-2xs cursor-pointer transition"
-                            title="Decrease Qty / Remove"
-                            aria-label={`Decrease quantity for ${item.description}`}
+                            title={copy("Decrease Qty / Remove", "مقدار کم کریں / ہٹائیں")}
+                            aria-label={copy(`Decrease quantity for ${item.description}`, `${item.description} کی مقدار کم کریں`)}
                           >
                             <Minus className="w-3.5 h-3.5" strokeWidth={3} />
                           </button>
@@ -1104,7 +1122,7 @@ export const PosScreen: React.FC = () => {
             <div className="flex items-center gap-2">
               <User className="w-4 h-4 text-slate-600 dark:text-slate-400 shrink-0" />
               <label htmlFor="pos-customer-select" className="text-xs font-semibold text-slate-700 dark:text-slate-300 w-16 shrink-0">
-                Customer:
+                {label("Customer:", "کسٹمر:")}
               </label>
               <select
                 id="pos-customer-select"
@@ -1124,7 +1142,7 @@ export const PosScreen: React.FC = () => {
                 className="flex-1 h-8 px-2 rounded border border-[#CBD5E1] dark:border-slate-600 bg-[#1D6CE0] text-white font-bold text-xs focus:outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer"
               >
                 <option value={1} className="bg-white text-slate-900">
-                  CASH SALE
+                  {label("CASH SALE", "نقد فروخت")}
                 </option>
                 {customers
                   .filter((c) => c.id !== 1)
@@ -1140,14 +1158,15 @@ export const PosScreen: React.FC = () => {
             <div className="flex items-center gap-2">
               <User className="w-4 h-4 text-slate-600 dark:text-slate-400 shrink-0" />
               <label htmlFor="pos-contact-input" className="text-xs font-semibold text-slate-700 dark:text-slate-300 w-16 shrink-0">
-                Contact:
+                {label("Contact:", "رابطہ:")}
               </label>
               <input
+                dir="ltr"
                 id="pos-contact-input"
                 type="text"
                 value={contact}
                 onChange={(e) => setContact(e.target.value)}
-                placeholder="Phone / contact..."
+                placeholder={copy("Phone / contact...", "فون یا رابطہ…")}
                 className="flex-1 h-8 px-2 rounded border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:border-[#1D6CE0]"
               />
             </div>
@@ -1162,7 +1181,7 @@ export const PosScreen: React.FC = () => {
                 }}
                 className="text-xs font-bold text-[#1D6CE0] dark:text-blue-400 underline hover:text-blue-800 cursor-pointer"
               >
-                Reset Customer
+                {label("Reset Customer", "کسٹمر کا انتخاب ختم کریں")}
               </button>
 
               <div className="flex items-center gap-2">
@@ -1171,25 +1190,25 @@ export const PosScreen: React.FC = () => {
                   onClick={handlePrintReceipt}
                   disabled={isPrintingReceipt}
                   className="h-9 px-4 rounded bg-[#1D6CE0] hover:bg-[#1557B8] active:scale-[0.98] text-white text-xs font-bold shadow-2xs transition cursor-pointer disabled:opacity-50"
-                  title="Print Thermal Receipt (F7)"
+                  title={copy("Print Thermal Receipt (F7)", "تھرمل رسید پرنٹ کریں (F7)")}
                 >
-                  Receipt
+                  {label("Receipt", "رسید")}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     toggleTaxStatus();
                     playSound('tileClick');
-                    showToast(`Tax Status: ${taxStatus === 'Filer' ? 'Non-Filer' : 'Filer'}`, 'info');
+                    showToast(copy(`Tax Status: ${taxStatus === 'Filer' ? 'Non-Filer' : 'Filer'}`, `ٹیکس کی حیثیت: ${taxStatus === 'Filer' ? 'نان فائلر' : 'فائلر'}`), 'info');
                   }}
                   className={`h-9 px-3.5 rounded text-white text-xs font-bold shadow-2xs transition cursor-pointer active:scale-[0.98] ${
                     taxStatus === 'Filer'
                       ? 'bg-[#15803D] hover:bg-[#166534]'
                       : 'bg-[#19A34A] hover:bg-[#15803D]'
                   }`}
-                  title="Toggle Filer / Non-Filer"
+                  title={copy("Toggle Filer / Non-Filer", "فائلر / نان فائلر بدلیں")}
                 >
-                  {taxStatus === 'Filer' ? 'Filer ✓' : 'Set Filer'}
+                  {taxStatus === 'Filer' ? label('Filer ✓', 'فائلر ✓') : label('Set Filer', 'فائلر مقرر کریں')}
                 </button>
               </div>
             </div>
@@ -1200,26 +1219,26 @@ export const PosScreen: React.FC = () => {
                 type="button"
                 onClick={() => {
                   if (items.length > 0) setIsPaymentOpen(true);
-                  else showToast('Add items before credit sale', 'info');
+                  else showToast(copy("Add items before credit sale", "ادھار فروخت سے پہلے اشیا شامل کریں۔"), 'info');
                 }}
                 className="h-11 px-2 rounded-xl bg-gradient-to-b from-teal-500 to-emerald-700 hover:from-teal-400 hover:to-emerald-600 active:scale-[0.98] text-white text-xs font-extrabold border border-teal-300/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_6px_14px_-4px_rgba(13,148,136,0.55)] transition cursor-pointer flex items-center justify-center text-center"
               >
-                Credit (F12)
+                {label("Credit (F12)", "ادھار (F12)")}
               </button>
               <button
                 type="button"
                 onClick={() => setIsCustomerInfoOpen(true)}
                 className="h-11 px-2 rounded-xl bg-gradient-to-b from-teal-500 to-emerald-700 hover:from-teal-400 hover:to-emerald-600 active:scale-[0.98] text-white text-xs font-extrabold border border-teal-300/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_6px_14px_-4px_rgba(13,148,136,0.55)] transition cursor-pointer flex flex-col items-center justify-center leading-tight text-center"
               >
-                <span>Customer</span>
-                <span>Sales Info</span>
+                <span>{label("Customer", "کسٹمر کی")}</span>
+                <span>{label("Sales Info", "خریداری")}</span>
               </button>
               <button
                 type="button"
                 onClick={handleAddTaxPrompt}
                 className="h-11 px-2 rounded-xl bg-gradient-to-b from-teal-500 to-emerald-700 hover:from-teal-400 hover:to-emerald-600 active:scale-[0.98] text-white text-xs font-extrabold border border-teal-300/40 shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_6px_14px_-4px_rgba(13,148,136,0.55)] transition cursor-pointer flex items-center justify-center text-center"
               >
-                Add Tax
+                {label("Add Tax", "ٹیکس شامل کریں")}
               </button>
             </div>
           </div>
@@ -1228,13 +1247,13 @@ export const PosScreen: React.FC = () => {
           <div className="col-span-5 bg-[#E6F7F4] dark:bg-slate-950/70 backdrop-blur-xl rounded-xl border border-[#B8E3DC] dark:border-emerald-400/25 overflow-hidden flex flex-col justify-between shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_12px_30px_-10px_rgba(0,0,0,0.55)]">
             <div className="p-2.5 space-y-1.5 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-slate-700 dark:text-slate-300 font-medium">{t('totalQty')}:</span>
+                <span className="text-slate-700 dark:text-slate-300 font-medium">{label(t('totalQty'), t('totalQty'))}:</span>
                 <span dir="ltr" className="font-mono font-bold text-[#0F172A] dark:text-white">
                   {totalQty.toFixed(2)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-700 dark:text-slate-300 font-medium">{t('subTotal')}:</span>
+                <span className="text-slate-700 dark:text-slate-300 font-medium">{label(t('subTotal'), t('subTotal'))}:</span>
                 <span dir="ltr" className="font-mono font-bold text-[#0F172A] dark:text-white">
                   {formatPosNumber(subTotalMinor)}
                 </span>
@@ -1245,7 +1264,7 @@ export const PosScreen: React.FC = () => {
                   onClick={handleAddTaxPrompt}
                   className="text-slate-700 dark:text-slate-300 font-medium hover:underline cursor-pointer"
                 >
-                  {t('vat')} ({taxRatePercent.toFixed(2)} %):
+                  {label(t('vat'), t('vat'))} (<PosValue>{taxRatePercent.toFixed(2)}%</PosValue>):
                 </button>
                 <span dir="ltr" className="font-mono font-bold text-[#0F172A] dark:text-white">
                   {formatPosNumber(taxMinor)}
@@ -1257,7 +1276,7 @@ export const PosScreen: React.FC = () => {
                     type="button"
                     onClick={() => {
                       if (items.length === 0) {
-                        showToast('Add items first to apply a discount', 'info');
+                        showToast(copy("Add items first to apply a discount", "رعایت لگانے سے پہلے اشیا شامل کریں۔"), 'info');
                         return;
                       }
                       setDiscountTargetItem(items[selectedRowIndex] || items[items.length - 1] || null);
@@ -1265,19 +1284,19 @@ export const PosScreen: React.FC = () => {
                       setIsDiscountModalOpen(true);
                     }}
                     className="px-2 py-0.5 rounded-md text-xs font-bold bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 dark:hover:bg-amber-900/70 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 transition cursor-pointer"
-                    title="Apply Invoice or Item Discount (F4)"
+                    title={copy("Apply Invoice or Item Discount (F4)", "انوائس یا آئٹم پر رعایت لگائیں (F4)")}
                   >
-                    % {t('discount')}{overallDiscountPercent > 0 ? ` (${overallDiscountPercent}%)` : ''}
+                    % {label(t('discount'), t('discount'))}{overallDiscountPercent > 0 ? <PosValue> ({overallDiscountPercent}%)</PosValue> : ''}
                   </button>
                   {discountMinor > 0 && (
                     <button
                       type="button"
                       onClick={() => {
                         clearAllDiscounts();
-                        showToast('All discounts cleared', 'info');
+                        showToast(copy("All discounts cleared", "تمام رعایتیں ہٹا دی گئیں۔"), 'info');
                       }}
                       className="p-0.5 rounded text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-950/60 cursor-pointer"
-                      title="Remove all discounts"
+                      title={copy("Remove all discounts", "تمام رعایتیں ہٹائیں")}
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1300,17 +1319,17 @@ export const PosScreen: React.FC = () => {
             {/* Grand Total Strip: White label | Bright Green Total | Amber PKR */}
             <div className="flex items-stretch h-12 border-t border-[#B8E3DC] dark:border-slate-700">
               <div className="flex-1 px-3 bg-white/80 dark:bg-slate-800 flex items-center font-extrabold text-sm text-[#0F172A] dark:text-white">
-                {t('grandTotal')}
+                {label(t('grandTotal'), t('grandTotal'))}
               </div>
               <button
                 type="button"
                 onClick={() => {
                   if (items.length > 0) setIsPaymentOpen(true);
-                  else showToast('Add items to start payment', 'info');
+                  else showToast(copy("Add items to start payment", "ادائیگی شروع کرنے سے پہلے اشیا شامل کریں۔"), 'info');
                 }}
                 dir="ltr"
                 className="px-4 bg-[#19B24B] hover:bg-[#159A40] text-white font-black font-mono text-2xl flex items-center justify-center min-w-[104px] cursor-pointer transition"
-                title="Click to open Payment (F10)"
+                title={copy("Click to open Payment (F10)", "ادائیگی کھولنے کے لیے کلک کریں (F10)")}
               >
                 {formatPosNumber(payableGrandTotalMinor)}
               </button>
@@ -1332,23 +1351,23 @@ export const PosScreen: React.FC = () => {
             type="button"
             onClick={() => {
               if (items.length > 0) setIsPaymentOpen(true);
-              else showToast('Add items before payment', 'info');
+              else showToast(copy("Add items before payment", "ادائیگی سے پہلے اشیا شامل کریں۔"), 'info');
             }}
             className="h-10 px-1.5 rounded bg-[#0B7A5C] hover:bg-[#09624A] active:scale-[0.98] text-white text-xs font-bold flex items-center justify-center gap-1 shadow-2xs transition cursor-pointer"
-            title="Open Payment Modal (F10)"
+            title={copy("Open Payment Modal (F10)", "ادائیگی کھولیں (F10)")}
           >
             <CreditCard className="w-4 h-4 text-amber-300 shrink-0" />
-            <span className="truncate">Payment</span>
+            <span className="truncate">{label("Payment", "ادائیگی")}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsAddProductOpen(true)}
             className="h-10 px-1.5 rounded bg-[#0B7A5C] hover:bg-[#09624A] active:scale-[0.98] text-white text-xs font-bold flex items-center justify-center gap-1 shadow-2xs transition cursor-pointer"
-            title="Add New Product"
+            title={copy("Add New Product", "نئی پروڈکٹ شامل کریں")}
           >
             <Plus className="w-4 h-4 shrink-0" />
-            <span className="truncate">Add Products</span>
+            <span className="truncate">{label("Add Products", "مصنوعات شامل کریں")}</span>
           </button>
 
           <button
@@ -1357,18 +1376,18 @@ export const PosScreen: React.FC = () => {
               if (items.length > 0) {
                 holdInvoice();
                 playSound('hold');
-                showToast('Invoice held (F8)', 'info');
+                showToast(copy("Invoice held (F8)", "انوائس روک دی گئی (F8)۔"), 'info');
                 refocusScanner();
               } else {
                 setIsHoldOpen(true);
               }
             }}
             className="h-10 px-1.5 rounded bg-[#0B7A5C] hover:bg-[#09624A] active:scale-[0.98] text-white text-xs font-bold flex items-center justify-center gap-1 shadow-2xs transition cursor-pointer"
-            title="Hold / View Held Invoices (F8)"
+            title={copy("Hold / View Held Invoices (F8)", "انوائس روکیں یا روکی گئی انوائسز دیکھیں (F8)")}
           >
             <Pause className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">
-              Hold{heldInvoices.length > 0 ? ` (${heldInvoices.length})` : ' Invoices'}
+              {label("Hold", "انوائس روکیں")}{heldInvoices.length > 0 ? ` (${heldInvoices.length})` : ' Invoices'}
             </span>
           </button>
 
@@ -1376,10 +1395,10 @@ export const PosScreen: React.FC = () => {
             type="button"
             onClick={() => setIsSearchProductsOpen(true)}
             className="h-10 px-1.5 rounded bg-[#0B7A5C] hover:bg-[#09624A] active:scale-[0.98] text-white text-xs font-bold flex items-center justify-center gap-1 shadow-2xs transition cursor-pointer"
-            title="Search All Products (F3)"
+            title={copy("Search All Products (F3)", "تمام مصنوعات تلاش کریں (F3)")}
           >
             <Search className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">Search Products</span>
+            <span className="truncate">{label("Search Products", "مصنوعات تلاش کریں")}</span>
           </button>
         </div>
 
@@ -1388,10 +1407,11 @@ export const PosScreen: React.FC = () => {
           <div className="flex-1 flex items-center h-9 px-2.5 rounded bg-white dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-700 focus-within:border-[#1D6CE0]">
             <Search className="w-4 h-4 text-slate-500 me-2 shrink-0" />
             <input
+              dir="auto"
               type="text"
               value={panelSearch}
               onChange={(e) => setPanelSearch(e.target.value)}
-              placeholder="Search / Camp..."
+              placeholder={copy("Search / Camp...", "مصنوعات تلاش کریں…")}
               className="w-full text-xs font-medium text-slate-900 dark:text-white bg-transparent focus:outline-none"
             />
             {panelSearch && (
@@ -1399,7 +1419,7 @@ export const PosScreen: React.FC = () => {
                 type="button"
                 onClick={() => setPanelSearch('')}
                 className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                aria-label="Clear filter"
+                aria-label={copy("Clear filter", "فلٹر صاف کریں")}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -1413,21 +1433,21 @@ export const PosScreen: React.FC = () => {
               onChange={(e) => setReadMode(e.target.checked)}
               className="w-4 h-4 rounded accent-[#1D6CE0] cursor-pointer"
             />
-            <span>Read Mode</span>
+            <span>{label("Read Mode", "صرف مطالعہ")}</span>
           </label>
         </div>
 
           {/* 3. Categories 5-Column Interactive 3D Glass Tile Grid */}
         <div className="shrink-0">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs font-extrabold tracking-wide uppercase text-[#1E3A8A] dark:text-amber-300">Categories</span>
+            <span className="text-xs font-extrabold tracking-wide uppercase text-[#1E3A8A] dark:text-amber-300">{label("Categories", "زمرے")}</span>
             {activeCategoryId !== null && (
               <button
                 type="button"
                 onClick={() => setActiveCategory(null)}
                 className="text-xs font-bold text-[#1D6CE0] dark:text-emerald-300 hover:underline cursor-pointer"
               >
-                Show All
+                {label("Show All", "سب دکھائیں")}
               </button>
             )}
           </div>
@@ -1456,16 +1476,16 @@ export const PosScreen: React.FC = () => {
         {/* 4. Products Panel (Translucent 3D Glass Container preserving Product Cards) */}
         <div className="flex-1 bg-white/65 dark:bg-slate-900/55 backdrop-blur-md rounded-xl border border-slate-200/80 dark:border-white/15 p-2 flex flex-col min-h-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_30px_-12px_rgba(0,0,0,0.45)]">
           <div className="text-xs font-extrabold text-[#1E3A8A] dark:text-blue-300 mb-1.5 shrink-0 flex items-center justify-between">
-            <span>Products</span>
+            <span>{label("Products", "مصنوعات")}</span>
             <span className="font-mono text-slate-600 dark:text-slate-400 font-semibold">
               {displayProducts.length}
             </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto min-h-0 pr-1">
+          <div className="flex-1 overflow-y-auto min-h-0 pe-1">
             {displayProducts.length === 0 ? (
               <div className="h-full flex items-center justify-center text-slate-500 dark:text-slate-400 text-xs font-medium">
-                No products found
+                {label("No products found", "کوئی پروڈکٹ نہیں ملی")}
               </div>
             ) : (
               <div className="grid grid-cols-2 xl:grid-cols-3 gap-2 content-start pb-1">
@@ -1482,7 +1502,7 @@ export const PosScreen: React.FC = () => {
                         setIsQtyPickerOpen(true);
                       }}
                       title={p.name}
-                      className={`group p-2 rounded-xl bg-white/95 dark:bg-slate-900/85 backdrop-blur-md border border-[#CBD5E1] dark:border-white/15 hover:border-emerald-500/80 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-8px_rgba(16,185,129,0.32)] transition-all duration-200 text-left flex flex-col justify-between gap-1.5 cursor-pointer active:scale-[0.98] ${
+                      className={`group p-2 rounded-xl bg-white/95 dark:bg-slate-900/85 backdrop-blur-md border border-[#CBD5E1] dark:border-white/15 hover:border-emerald-500/80 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-8px_rgba(16,185,129,0.32)] transition-all duration-200 text-start flex flex-col justify-between gap-1.5 cursor-pointer active:scale-[0.98] ${
                         isOut ? 'opacity-60' : ''
                       }`}
                     >
@@ -1531,6 +1551,7 @@ export const PosScreen: React.FC = () => {
         title={confirmState.title}
         message={confirmState.message}
         confirmLabel={confirmState.confirmLabel}
+        cancelLabel={copy('Cancel', 'منسوخ کریں')}
         variant={confirmState.variant}
         onConfirm={confirmState.onConfirm}
         onCancel={closeConfirm}
@@ -1604,7 +1625,7 @@ export const PosScreen: React.FC = () => {
         onConfirm={(pickedQty) => {
           if (qtyPickerProduct) {
             handleAddProduct(qtyPickerProduct, pickedQty);
-            showToast(`Added ${pickedQty}x ${qtyPickerProduct.name}`, 'success');
+            showToast(copy(`Added ${pickedQty}x ${qtyPickerProduct.name}`, `${qtyPickerProduct.name} کی ${pickedQty} اکائیاں شامل کر دی گئیں۔`), 'success');
           }
         }}
       />
@@ -1646,17 +1667,17 @@ export const PosScreen: React.FC = () => {
       {/* Quick Open Register Modal */}
       {isOpenRegisterModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 dark:border-slate-800">
+          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-200 dark:border-slate-800">
             <div className="bg-[#0B7A4B] px-5 py-3.5 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Banknote className="w-5 h-5" />
-                <h3 className="text-base font-bold">Open Register &amp; Unlock POS</h3>
+                <h3 className="text-base font-bold">{label("Open Register & Unlock POS", "رجسٹر اور پوائنٹ آف سیل کھولیں")}</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsOpenRegisterModalOpen(false)}
                 className="p-1 hover:bg-white/20 rounded-full transition cursor-pointer"
-                aria-label="Close modal"
+                aria-label={copy("Close modal", "بند کریں")}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1665,9 +1686,10 @@ export const PosScreen: React.FC = () => {
             <form onSubmit={handleOpenRegisterShift} className="p-5 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Cashier Name
+                  {label("Cashier Name", "کیشیئر کا نام")}
                 </label>
                 <input
+                  dir="auto"
                   type="text"
                   required
                   value={openCashierName}
@@ -1678,7 +1700,7 @@ export const PosScreen: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
-                  Count Drawer Notes &amp; Coins (PKR)
+                  {label("Count Drawer Notes & Coins (PKR)", "دراز میں موجود نوٹ اور سکے گنیں (PKR)")}
                 </label>
                 <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-800/50 p-3 rounded-lg border border-slate-200 dark:border-slate-700 max-h-48 overflow-y-auto">
                   {[5000, 1000, 500, 100, 50, 20, 10].map((d) => (
@@ -1688,6 +1710,7 @@ export const PosScreen: React.FC = () => {
                     >
                       <span className="font-semibold text-slate-700 dark:text-slate-200 w-14">Rs {d} ×</span>
                       <input
+                        dir="ltr"
                         type="number"
                         min="0"
                         value={openDenoms[d] || 0}
@@ -1699,7 +1722,7 @@ export const PosScreen: React.FC = () => {
                         }
                         className="w-14 h-7 px-1 text-xs font-mono font-bold text-center border border-slate-300 rounded dark:bg-slate-900 dark:border-slate-600 dark:text-white"
                       />
-                      <span className="font-mono text-slate-600 dark:text-slate-300 w-14 text-right">
+                      <span className="font-mono text-slate-600 dark:text-slate-300 w-14 text-end">
                         {(d * (openDenoms[d] || 0)).toLocaleString()}
                       </span>
                     </div>
@@ -1709,7 +1732,7 @@ export const PosScreen: React.FC = () => {
 
               <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg flex items-center justify-between">
                 <span className="text-xs font-bold text-emerald-900 dark:text-emerald-300">
-                  Total Starting Float:
+                  {label("Total Starting Float:", "کل ابتدائی رقم:")}
                 </span>
                 <span className="text-lg font-mono font-extrabold text-emerald-800 dark:text-emerald-400">
                   Rs {totalOpenFromDenoms.toLocaleString()}
@@ -1723,14 +1746,14 @@ export const PosScreen: React.FC = () => {
                   onClick={() => setIsOpenRegisterModalOpen(false)}
                   className="h-9 px-4 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-semibold rounded-lg text-xs cursor-pointer"
                 >
-                  Cancel
+                  {label("Cancel", "منسوخ کریں")}
                 </button>
                 <button
                   type="submit"
                   disabled={isOpeningShift}
                   className="h-9 px-5 bg-[#0B7A4B] hover:bg-[#09633D] disabled:opacity-50 text-white font-bold rounded-lg text-xs cursor-pointer"
                 >
-                  {isOpeningShift ? 'Unlocking POS...' : 'Start Shift & Unlock POS'}
+                  {isOpeningShift ? label('Unlocking POS...', 'پوائنٹ آف سیل کھل رہا ہے…') : label('Start Shift & Unlock POS', 'شفٹ اور پوائنٹ آف سیل کھولیں')}
                 </button>
               </div>
             </form>

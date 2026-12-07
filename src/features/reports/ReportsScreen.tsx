@@ -25,17 +25,20 @@ import {
   ArrowDownRight,
   Flame,
   CalendarClock,
-  Globe,
   Sliders,
 } from 'lucide-react';
 import { appApi } from '../../shared/api';
 import { formatMoney, toMajor } from '../../../shared/money';
 import { useToast } from '../../shared/ui/Toast';
 import { KpiCard } from '../../shared/ui/KpiCard';
+import { useI18n } from '../../shared/hooks/useI18n';
+import { reportUrdu } from './reportUrdu';
 import type { Invoice, Product, Customer } from '../../../shared/types';
 
 export const ReportsScreen: React.FC = () => {
   const { showToast } = useToast();
+  const { language, isRtl } = useI18n();
+  const tr = useCallback((label: keyof typeof reportUrdu) => isRtl ? reportUrdu[label] : label, [isRtl]);
 
   const [activeTab, setActiveTab] = useState<'dashboard' | 'reports' | 'scheduled'>('dashboard');
 
@@ -57,7 +60,6 @@ export const ReportsScreen: React.FC = () => {
   // Reports Filters
   const [reportType, setReportType] = useState<string>('sales_item');
   const [datePreset, setDatePreset] = useState<'today' | 'yesterday' | 'week' | 'month' | 'custom'>('month');
-  const [urduLanguage, setUrduLanguage] = useState(false);
 
   // Scheduled Export Settings
   const [scheduledDailyTime, setScheduledDailyTime] = useState('22:00');
@@ -83,11 +85,11 @@ export const ReportsScreen: React.FC = () => {
       if (expRes.ok && expRes.data) setNearExpiryBatches(expRes.data);
       if (cashRes.ok && cashRes.data) setCashInHandMinor(cashRes.data.cashInHandMinor || 0);
     } catch {
-      showToast('Error refreshing analytics data', 'error');
+      showToast(tr("Error refreshing analytics data"), 'error');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showToast, tr]);
 
   useEffect(() => {
     loadData();
@@ -162,7 +164,7 @@ export const ReportsScreen: React.FC = () => {
     for (const inv of completed) {
       for (const item of inv.items || []) {
         const prod = products.find((p) => p.id === item.productId);
-        const catName = prod?.categoryName || 'General Grocery';
+        const catName = prod?.categoryName || tr('General Grocery');
         catMap.set(catName, (catMap.get(catName) || 0) + item.lineTotalMinor);
       }
     }
@@ -227,7 +229,7 @@ export const ReportsScreen: React.FC = () => {
       trendPoints,
       maxTrendVal,
     };
-  }, [invoices, products, customers, accountsData, nearExpiryBatches, cashInHandMinor, trendDays]);
+  }, [invoices, products, customers, accountsData, nearExpiryBatches, cashInHandMinor, trendDays, tr]);
 
   // Export CSV Handler
   const handleExportCSV = () => {
@@ -236,7 +238,7 @@ export const ReportsScreen: React.FC = () => {
 
     if (reportType.startsWith('sales')) {
       csv = 'Invoice No,Date,Customer,Total (PKR),Payment,Status\n' +
-        invoices.map((i) => `${i.invoiceNo},${new Date(i.date).toLocaleDateString()},"${i.customerName || 'CASH'}",${toMajor(i.grandTotalMinor)},${i.paymentType},${i.status}`).join('\n');
+        invoices.map((i) => `${i.invoiceNo},${new Date(i.date).toLocaleDateString('en-PK')},"${i.customerName || 'CASH'}",${toMajor(i.grandTotalMinor)},${i.paymentType},${i.status}`).join('\n');
     } else if (reportType === 'top_items') {
       csv = 'Product Name,Qty Sold,Revenue (PKR)\n' +
         analytics.top10Items.map((i) => `"${i.name}",${i.qty},${toMajor(i.revenueMinor)}`).join('\n');
@@ -249,7 +251,7 @@ export const ReportsScreen: React.FC = () => {
           const gross = (i.subTotalMinor || i.grandTotalMinor);
           const disc = (i.discountMinor || 0);
           const pct = gross > 0 ? ((disc / gross) * 100).toFixed(1) : '0';
-          return `${i.invoiceNo},${new Date(i.date).toLocaleDateString()},"${i.customerName || 'CASH'}",${toMajor(gross)},${toMajor(disc)},${pct}%,${toMajor(i.grandTotalMinor)}`;
+          return `${i.invoiceNo},${new Date(i.date).toLocaleDateString('en-PK')},"${i.customerName || 'CASH'}",${toMajor(gross)},${toMajor(disc)},${pct}%,${toMajor(i.grandTotalMinor)}`;
         }).join('\n');
     } else {
       csv = 'Category,Revenue (PKR),Share (%)\n' +
@@ -263,55 +265,55 @@ export const ReportsScreen: React.FC = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('Report CSV successfully generated and downloaded', 'success');
+    showToast(tr("Report CSV successfully generated and downloaded"), 'success');
   };
 
   const handlePrint = () => {
     window.print();
-    showToast('Report sent to printer spooler', 'success');
+    showToast(tr("Report sent to printer spooler"), 'success');
   };
 
   const handleShareSummaryWhatsApp = () => {
     const todayStr = new Date().toISOString().split('T')[0];
     const msg = [
-      `🏪 *ZIA STORE MALAKAND - DAILY SALES SUMMARY*`,
-      `📅 *Date:* ${todayStr}`,
+      `🏪 *ZIA STORE MALAKAND - ${tr("DAILY SALES SUMMARY")}*`,
+      `📅 *${tr("Date")}:* ${todayStr}`,
       `───────────────────────`,
-      `💰 *Total Sales Today:* Rs. ${toMajor(analytics.todaySalesMinor).toLocaleString()}`,
-      `💵 *Cash Received:* Rs. ${toMajor(analytics.todayCashSalesMinor).toLocaleString()}`,
-      `📝 *Credit (Udhar) Sales:* Rs. ${toMajor(analytics.todayCreditSalesMinor).toLocaleString()}`,
-      `🧾 *Invoices Issued:* ${analytics.todayInvoicesCount}`,
-      `📦 *Total Units Sold:* ${analytics.todayUnitsSold}`,
+      `💰 *${tr("Total Sales Today")}:* Rs. ${toMajor(analytics.todaySalesMinor).toLocaleString('en-PK')}`,
+      `💵 *${tr("Cash Received")}:* Rs. ${toMajor(analytics.todayCashSalesMinor).toLocaleString('en-PK')}`,
+      `📝 *${tr("Credit (Udhar) Sales")}:* Rs. ${toMajor(analytics.todayCreditSalesMinor).toLocaleString('en-PK')}`,
+      `🧾 *${tr("Invoices Issued")}:* ${analytics.todayInvoicesCount}`,
+      `📦 *${tr("Total Units Sold")}:* ${analytics.todayUnitsSold}`,
       `───────────────────────`,
-      `💵 *Cash In Safe & Till:* Rs. ${toMajor(analytics.cashInHandMinor).toLocaleString()}`,
-      `📌 *Current Receivables:* Rs. ${toMajor(analytics.totalReceivablesMinor).toLocaleString()}`,
+      `💵 *${tr("Cash In Safe & Till")}:* Rs. ${toMajor(analytics.cashInHandMinor).toLocaleString('en-PK')}`,
+      `📌 *${tr("Current Receivables")}:* Rs. ${toMajor(analytics.totalReceivablesMinor).toLocaleString('en-PK')}`,
       `───────────────────────`,
-      `_Automated report generated by Zia Store Malakand POS & ERP_`,
+      `_${tr("Automated report generated by")} Zia Store Malakand POS & ERP_`,
     ].join('\n');
 
     const encoded = encodeURIComponent(msg);
     window.open(`https://wa.me/?text=${encoded}`, '_blank');
-    showToast('Opening WhatsApp with Daily Sales Summary...', 'success');
+    showToast(tr("Opening WhatsApp with Daily Sales Summary..."), 'success');
   };
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden p-3 gap-3 bg-[#F3F6FB] dark:bg-[#0B111D]">
+    <div lang={language} dir={isRtl ? 'rtl' : 'ltr'} className="flex-1 flex flex-col overflow-hidden p-3 gap-3 bg-[#F3F6FB] dark:bg-[#0B111D]">
       {/* 1. TOP HEADER & NAVIGATION BAR */}
-      <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between shrink-0">
+      <div className="bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-wrap gap-2 items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold border border-indigo-100 dark:border-indigo-900 shadow-2xs">
             <PieChart className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-              <span>{urduLanguage ? 'ایگزیکٹو ڈیش بورڈ اور رپورٹس' : 'Executive Dashboard & Reports'}</span>
+            <h2 className="text-base font-black text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+              <span>{tr("Executive Dashboard & Reports")}</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Live POS Feed
+                {tr("Live POS Feed")}
               </span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {urduLanguage ? 'ریئل ٹائم سیلز، منافع، اسٹاک ایکسپائری اور مالیاتی رپورٹس' : 'Real-time sales, profitability, expiry alerts, and multi-dimensional financial reports'}
+              {tr("Real-time sales, profitability, expiry alerts, and multi-dimensional financial reports")}
             </p>
           </div>
         </div>
@@ -326,7 +328,7 @@ export const ReportsScreen: React.FC = () => {
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5" />
-              <span>{urduLanguage ? 'ڈیش بورڈ' : 'Executive Dashboard'}</span>
+              <span>{tr("Executive Dashboard")}</span>
             </button>
             <button
               onClick={() => setActiveTab('reports')}
@@ -335,7 +337,7 @@ export const ReportsScreen: React.FC = () => {
               }`}
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>{urduLanguage ? 'تفصیلی رپورٹس' : 'Detailed Reports'}</span>
+              <span>{tr("Detailed Reports")}</span>
             </button>
             <button
               onClick={() => setActiveTab('scheduled')}
@@ -344,29 +346,17 @@ export const ReportsScreen: React.FC = () => {
               }`}
             >
               <CalendarClock className="w-3.5 h-3.5" />
-              <span>{urduLanguage ? 'شیڈولڈ ایکسپورٹ' : 'Scheduled Exports'}</span>
+              <span>{tr("Scheduled Exports")}</span>
             </button>
           </div>
-
-          {/* Urdu Language Toggle */}
-          <button
-            onClick={() => setUrduLanguage(!urduLanguage)}
-            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border flex items-center gap-1 transition ${
-              urduLanguage ? 'bg-teal-50 border-teal-300 text-teal-800' : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-            }`}
-            title="Toggle Urdu Report Output"
-          >
-            <Globe className="w-3.5 h-3.5" />
-            <span>{urduLanguage ? 'اردو فعال' : 'English'}</span>
-          </button>
 
           {/* WhatsApp Share Button */}
           <button
             onClick={handleShareSummaryWhatsApp}
             className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-2xs active:scale-95"
-            title="Share Today's Sales Summary via WhatsApp"
+            title={tr("Share Today's Sales Summary via WhatsApp")}
           >
-            <span>📱 WhatsApp Summary</span>
+            <span>📱 {tr("WhatsApp Summary")}</span>
           </button>
 
           {/* Refresh button */}
@@ -374,7 +364,7 @@ export const ReportsScreen: React.FC = () => {
             onClick={loadData}
             disabled={loading}
             className="p-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg transition border border-slate-200 dark:border-slate-700"
-            title="Refresh Data"
+            title={tr("Refresh Data")}
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-blue-600' : ''}`} />
           </button>
@@ -383,73 +373,73 @@ export const ReportsScreen: React.FC = () => {
 
       {/* TAB 1: LIVE EXECUTIVE DASHBOARD */}
       {activeTab === 'dashboard' && (
-        <div className="flex-1 flex flex-col gap-3 overflow-y-auto pr-1">
+        <div className="flex-1 flex flex-col gap-3 overflow-y-auto pe-1">
           {/* TODAY'S RETAIL & WHOLESALE SALES SUMMARY */}
           <div className="bg-gradient-to-r from-teal-900 to-slate-900 text-white p-3.5 rounded-2xl border border-teal-800/40 shadow-sm shrink-0">
             <div className="flex items-center justify-between mb-2.5">
               <div className="flex items-center gap-2">
                 <h3 className="text-xs font-black uppercase tracking-wider text-teal-200">
-                  Today&apos;s Retail & Wholesale Volume Summary
+                  {tr("Today's Retail & Wholesale Volume Summary")}
                 </h3>
               </div>
-              <span className="text-[10px] font-mono font-bold bg-white/10 px-2.5 py-0.5 rounded-full text-teal-100">
-                {analytics.todayInvoicesCount} Transactions
+              <span className="text-[10px] font-bold bg-white/10 px-2.5 py-0.5 rounded-full text-teal-100">
+                <bdi dir="ltr">{analytics.todayInvoicesCount}</bdi> {tr("Transactions")}
               </span>
             </div>
 
             <div className="grid grid-cols-5 gap-3">
               <div className="bg-white/10 rounded-xl p-2.5 border border-white/10 flex flex-col justify-between">
-                <span className="text-[10px] font-bold text-teal-200 uppercase">Units Sold Today</span>
+                <span className="text-[10px] font-bold text-teal-200 uppercase">{tr("Units Sold Today")}</span>
                 <div className="mt-1 flex items-baseline gap-1">
                   <span className="text-xl font-black font-mono text-white">
                     {analytics.todayUnitsSold}
                   </span>
-                  <span className="text-xs font-bold text-teal-300">items</span>
+                  <span className="text-xs font-bold text-teal-300">{tr("items")}</span>
                 </div>
-                <span className="text-[9px] text-teal-300/80 mt-0.5">Retail + Wholesale volume</span>
+                <span className="text-[9px] text-teal-300/80 mt-0.5">{tr("Retail + Wholesale volume")}</span>
               </div>
 
               <div className="bg-white/10 rounded-xl p-2.5 border border-white/10 flex flex-col justify-between">
-                <span className="text-[10px] font-bold text-blue-200 uppercase">Avg Basket Size</span>
+                <span className="text-[10px] font-bold text-blue-200 uppercase">{tr("Avg Basket Size")}</span>
                 <div className="mt-1 flex items-baseline gap-1">
-                  <span className="text-base font-black font-mono text-white">
-                    Rs. {toMajor(analytics.todayAvgBasketMinor).toLocaleString()}
+                  <span dir="ltr" className="text-base font-black font-mono text-white">
+                    Rs. {toMajor(analytics.todayAvgBasketMinor).toLocaleString('en-PK')}
                   </span>
                 </div>
-                <span className="text-[9px] text-blue-300/80 mt-0.5">Per completed invoice</span>
+                <span className="text-[9px] text-blue-300/80 mt-0.5">{tr("Per completed invoice")}</span>
               </div>
 
               <div className="bg-white/10 rounded-xl p-2.5 border border-white/10 flex flex-col justify-between">
-                <span className="text-[10px] font-bold text-amber-200 uppercase">Weighted Items</span>
+                <span className="text-[10px] font-bold text-amber-200 uppercase">{tr("Weighted Items")}</span>
                 <div className="mt-1 flex items-baseline gap-1">
                   <span className="text-xl font-black font-mono text-amber-300">
                     {analytics.todayWeightedKg.toFixed(1)}
                   </span>
-                  <span className="text-xs font-bold text-amber-200">kg</span>
+                  <span className="text-xs font-bold text-amber-200">{tr("kg")}</span>
                 </div>
-                <span className="text-[9px] text-amber-200/80 mt-0.5">Scale & bulk goods</span>
+                <span className="text-[9px] text-amber-200/80 mt-0.5">{tr("Scale & bulk goods")}</span>
               </div>
 
               {/* Metric 4: Cash Received */}
               <div className="bg-white/10 rounded-xl p-2.5 border border-white/10 flex flex-col justify-between">
-                <span className="text-[10px] font-bold text-emerald-200 uppercase">Cash Received</span>
+                <span className="text-[10px] font-bold text-emerald-200 uppercase">{tr("Cash Received")}</span>
                 <div className="mt-1 flex items-baseline gap-1">
-                  <span className="text-base font-black font-mono text-emerald-300">
-                    Rs. {toMajor(analytics.todayCashSalesMinor).toLocaleString()}
+                  <span dir="ltr" className="text-base font-black font-mono text-emerald-300">
+                    Rs. {toMajor(analytics.todayCashSalesMinor).toLocaleString('en-PK')}
                   </span>
                 </div>
-                <span className="text-[9px] text-emerald-300/80 mt-0.5">Direct cash collected</span>
+                <span className="text-[9px] text-emerald-300/80 mt-0.5">{tr("Direct cash collected")}</span>
               </div>
 
               {/* Metric 5: Credit Sales */}
               <div className="bg-white/10 rounded-xl p-2.5 border border-white/10 flex flex-col justify-between">
-                <span className="text-[10px] font-bold text-rose-200 uppercase">Credit (Udhar) Sales</span>
+                <span className="text-[10px] font-bold text-rose-200 uppercase">{tr("Credit (Udhar) Sales")}</span>
                 <div className="mt-1 flex items-baseline gap-1">
-                  <span className="text-base font-black font-mono text-rose-300">
-                    Rs. {toMajor(analytics.todayCreditSalesMinor).toLocaleString()}
+                  <span dir="ltr" className="text-base font-black font-mono text-rose-300">
+                    Rs. {toMajor(analytics.todayCreditSalesMinor).toLocaleString('en-PK')}
                   </span>
                 </div>
-                <span className="text-[9px] text-rose-300/80 mt-0.5">Billed to ledger account</span>
+                <span className="text-[9px] text-rose-300/80 mt-0.5">{tr("Billed to ledger account")}</span>
               </div>
             </div>
           </div>
@@ -458,71 +448,71 @@ export const ReportsScreen: React.FC = () => {
           <div className="grid grid-cols-4 gap-3 shrink-0">
             <KpiCard
               variant="emerald"
-              title="Today's Sales"
+              title={tr("Today's Sales")}
               value={formatMoney(analytics.todaySalesMinor)}
               unit="PKR"
               icon={<DollarSign className="w-5 h-5" />}
-              subtitle={`${analytics.todayInvoicesCount} invoices today`}
-              trend={{ value: '+Live', direction: 'up', label: 'Real-time' }}
+              subtitle={<><bdi dir="ltr">{analytics.todayInvoicesCount}</bdi> {tr("invoices today")}</>}
+              trend={{ value: tr("+Live"), direction: 'up', label: tr("Real-time") }}
             />
             <KpiCard
               variant="blue"
-              title="Est. Gross Profit"
+              title={tr("Est. Gross Profit")}
               value={formatMoney(analytics.todayProfitMinor)}
               unit="PKR"
               icon={<TrendingUp className="w-5 h-5" />}
-              subtitle="~22% avg margin"
+              subtitle={tr("~22% avg margin")}
             />
             <KpiCard
               variant="indigo"
-              title="Average Basket"
+              title={tr("Average Basket")}
               value={formatMoney(analytics.todayAvgBasketMinor)}
               unit="PKR"
               icon={<ShoppingBag className="w-5 h-5" />}
-              subtitle="Per transaction ticket"
+              subtitle={tr("Per transaction ticket")}
             />
             <KpiCard
               variant="teal"
-              title="Cash in Till & Safe"
+              title={tr("Cash in Till & Safe")}
               value={formatMoney(analytics.cashInHandMinor)}
               unit="PKR"
               icon={<Banknote className="w-5 h-5" />}
-              subtitle="Physical drawer float"
+              subtitle={tr("Physical drawer float")}
             />
             <KpiCard
               variant="amber"
-              title="Customer Udhar"
+              title={tr("Customer Udhar")}
               value={formatMoney(analytics.totalReceivablesMinor)}
               unit="PKR"
               icon={<CreditCard className="w-5 h-5" />}
-              subtitle="Outstanding receivables"
-              badge={analytics.totalReceivablesMinor > 0 ? { text: 'Due', variant: 'warning' } : { text: 'Clear', variant: 'success' }}
+              subtitle={tr("Outstanding receivables")}
+              badge={analytics.totalReceivablesMinor > 0 ? { text: tr("Due"), variant: 'warning' } : { text: tr("Clear"), variant: 'success' }}
             />
             <KpiCard
               variant="purple"
-              title="Supplier Payables"
+              title={tr("Supplier Payables")}
               value={formatMoney(analytics.totalPayablesMinor)}
               unit="PKR"
               icon={<Layers className="w-5 h-5" />}
-              subtitle="Creditors balance"
+              subtitle={tr("Creditors balance")}
             />
             <KpiCard
               variant="rose"
-              title="Low Stock Alerts"
+              title={tr("Low Stock Alerts")}
               value={analytics.lowStockCount}
-              unit="items"
+              unit={tr("items")}
               icon={<AlertTriangle className="w-5 h-5" />}
-              subtitle="Below reorder threshold"
-              badge={analytics.lowStockCount > 0 ? { text: 'Action Needed', variant: 'danger' } : { text: 'Stocked', variant: 'success' }}
+              subtitle={tr("Below reorder threshold")}
+              badge={analytics.lowStockCount > 0 ? { text: tr("Action Needed"), variant: 'danger' } : { text: tr("Stocked"), variant: 'success' }}
             />
             <KpiCard
               variant="orange"
-              title="Expiring Soon (60d)"
+              title={tr("Expiring Soon (60d)")}
               value={analytics.expiringSoonCount}
-              unit="batches"
+              unit={tr("batches")}
               icon={<Flame className="w-5 h-5" />}
-              subtitle="Near expiry FEFO check"
-              badge={analytics.expiringSoonCount > 0 ? { text: 'Check Now', variant: 'warning' } : { text: 'All Good', variant: 'success' }}
+              subtitle={tr("Near expiry FEFO check")}
+              badge={analytics.expiringSoonCount > 0 ? { text: tr("Check Now"), variant: 'warning' } : { text: tr("All Good"), variant: 'success' }}
             />
           </div>
 
@@ -533,10 +523,10 @@ export const ReportsScreen: React.FC = () => {
               <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-800 dark:text-white">
-                    Sales Revenue Trend
+                    {tr("Sales Revenue Trend")}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Interactive financial performance (PKR) across {trendDays} days
+                    {tr("Interactive financial performance (PKR) across")} <bdi dir="ltr">{trendDays}</bdi> {tr("days")}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -552,7 +542,7 @@ export const ReportsScreen: React.FC = () => {
                             : 'text-slate-600 dark:text-slate-400'
                         }`}
                       >
-                        {st}
+                        {tr(st)}
                       </button>
                     ))}
                   </div>
@@ -568,7 +558,7 @@ export const ReportsScreen: React.FC = () => {
                             : 'text-slate-600 dark:text-slate-400'
                         }`}
                       >
-                        {days}d
+                        <bdi dir="ltr">{days}</bdi>{isRtl ? ` ${tr("days")}` : "d"}
                       </button>
                     ))}
                   </div>
@@ -579,13 +569,13 @@ export const ReportsScreen: React.FC = () => {
               <div className="flex items-center justify-between text-xs mb-2 px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700/70">
                 <span className="text-slate-600 dark:text-slate-300 font-medium">
                   {hoveredTrendIdx !== null && analytics.trendPoints[hoveredTrendIdx]
-                    ? `Date: ${analytics.trendPoints[hoveredTrendIdx].date}`
-                    : `Period Peak: Rs ${toMajor(analytics.maxTrendVal).toLocaleString()}`}
+                    ? <>{tr("Date")}: <bdi dir="ltr">{analytics.trendPoints[hoveredTrendIdx].date}</bdi></>
+                    : <>{tr("Period Peak")}: <bdi dir="ltr">Rs {toMajor(analytics.maxTrendVal).toLocaleString("en-PK")}</bdi></>}
                 </span>
-                <span dir="ltr" className="font-mono font-extrabold text-blue-700 dark:text-blue-400">
+                <span className="font-extrabold text-blue-700 dark:text-blue-400">
                   {hoveredTrendIdx !== null && analytics.trendPoints[hoveredTrendIdx]
-                    ? `Rs ${toMajor(analytics.trendPoints[hoveredTrendIdx].val).toLocaleString()}`
-                    : `Total: Rs ${toMajor(analytics.trendPoints.reduce((s, p) => s + p.val, 0)).toLocaleString()}`}
+                    ? <bdi dir="ltr">Rs {toMajor(analytics.trendPoints[hoveredTrendIdx].val).toLocaleString("en-PK")}</bdi>
+                    : <>{tr("Total")}: <bdi dir="ltr">Rs {toMajor(analytics.trendPoints.reduce((s, p) => s + p.val, 0)).toLocaleString("en-PK")}</bdi></>}
                 </span>
               </div>
 
@@ -676,7 +666,7 @@ export const ReportsScreen: React.FC = () => {
                   })()}
                 </div>
               ) : (
-                <div className="flex-1 h-48 flex items-end gap-1 pt-4 pb-2 border-b border-slate-100 dark:border-slate-800">
+                <div dir="ltr" className="flex-1 h-48 flex items-end gap-1 pt-4 pb-2 border-b border-slate-100 dark:border-slate-800">
                   {analytics.trendPoints.map((pt, idx) => {
                     const heightPercent = Math.max(6, Math.round((pt.val / analytics.maxTrendVal) * 100));
                     return (
@@ -685,7 +675,7 @@ export const ReportsScreen: React.FC = () => {
                         onMouseEnter={() => setHoveredTrendIdx(idx)}
                         onMouseLeave={() => setHoveredTrendIdx(null)}
                         className="flex-1 flex flex-col items-center group relative h-full justify-end"
-                        title={`${pt.date}: Rs ${toMajor(pt.val).toLocaleString()}`}
+                        title={`${pt.date}: Rs ${toMajor(pt.val).toLocaleString('en-PK')}`}
                       >
                         <div
                           style={{ height: `${heightPercent}%` }}
@@ -697,7 +687,7 @@ export const ReportsScreen: React.FC = () => {
                 </div>
               )}
 
-              <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400 pt-1.5 font-mono">
+              <div dir="ltr" className="flex justify-between text-xs text-slate-500 dark:text-slate-400 pt-1.5 font-mono">
                 <span>{analytics.trendPoints[0]?.date}</span>
                 <span>{analytics.trendPoints[Math.floor(analytics.trendPoints.length / 2)]?.date}</span>
                 <span>{analytics.trendPoints[analytics.trendPoints.length - 1]?.date}</span>
@@ -707,15 +697,15 @@ export const ReportsScreen: React.FC = () => {
             {/* Category Share Breakdown — Interactive SVG Donut + Legend */}
             <div className="col-span-12 lg:col-span-4 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
               <h3 className="text-sm font-extrabold text-slate-800 dark:text-white mb-0.5">
-                Category Share
+                {tr("Category Share")}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-                Revenue distribution by department
+                {tr("Revenue distribution by department")}
               </p>
 
               {analytics.categoryShare.length === 0 ? (
                 <div className="flex-1 flex items-center justify-center text-xs text-slate-400 py-8">
-                  No sales recorded yet
+                  {tr("No sales recorded yet")}
                 </div>
               ) : (
                 <div className="flex-1 flex flex-col gap-3">
@@ -753,7 +743,7 @@ export const ReportsScreen: React.FC = () => {
                                 strokeDashoffset={-offset}
                                 transform="rotate(-90 60 60)"
                               >
-                                <title>{`${cat.name}: ${cat.percent}% (Rs ${toMajor(cat.totalMinor).toLocaleString()})`}</title>
+                                <title>{`${cat.name}: ${cat.percent}% (Rs ${toMajor(cat.totalMinor).toLocaleString('en-PK')})`}</title>
                               </circle>
                             );
                             offset += dash;
@@ -773,7 +763,7 @@ export const ReportsScreen: React.FC = () => {
                             textAnchor="middle"
                             className="fill-slate-500 dark:fill-slate-400 text-[8px] font-semibold"
                           >
-                            Depts
+                            {tr("Depts")}
                           </text>
                         </svg>
                       );
@@ -781,7 +771,7 @@ export const ReportsScreen: React.FC = () => {
                   </div>
 
                   {/* Legend */}
-                  <div className="space-y-1.5 overflow-y-auto max-h-36 pr-1">
+                  <div className="space-y-1.5 overflow-y-auto max-h-36 pe-1">
                     {analytics.categoryShare.slice(0, 6).map((cat, idx) => {
                       const dotColors = [
                         'bg-emerald-500',
@@ -796,12 +786,12 @@ export const ReportsScreen: React.FC = () => {
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${dotColors[idx % dotColors.length]}`} />
                             <span className="text-slate-700 dark:text-slate-200 font-medium truncate">
-                              {cat.name}
+                              <bdi>{cat.name}</bdi>
                             </span>
                           </div>
                           <div dir="ltr" className="flex items-center gap-2 shrink-0 font-mono">
-                            <span className="text-slate-500 dark:text-slate-400">
-                              Rs {toMajor(cat.totalMinor).toLocaleString()}
+                            <span dir="ltr" className="text-slate-500 dark:text-slate-400">
+                              Rs {toMajor(cat.totalMinor).toLocaleString('en-PK')}
                             </span>
                             <span className="font-bold text-slate-900 dark:text-white w-9 text-right">
                               {cat.percent}%
@@ -820,12 +810,12 @@ export const ReportsScreen: React.FC = () => {
           <div className="grid grid-cols-12 gap-3 shrink-0">
             {/* Top 10 Selling Products */}
             <div className="col-span-7 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-              <h3 className="text-sm font-extrabold text-slate-800 mb-1">Top 10 Performing Items</h3>
-              <p className="text-[11px] text-slate-500 mb-3">Highest revenue generators across invoices</p>
+              <h3 className="text-sm font-extrabold text-slate-800 mb-1">{tr("Top 10 Performing Items")}</h3>
+              <p className="text-[11px] text-slate-500 mb-3">{tr("Highest revenue generators across invoices")}</p>
 
-              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-48 overflow-y-auto pe-1">
                 {analytics.top10Items.length === 0 ? (
-                  <div className="text-center text-xs text-slate-400 py-6">No item sales recorded</div>
+                  <div className="text-center text-xs text-slate-400 py-6">{tr("No item sales recorded")}</div>
                 ) : (
                   analytics.top10Items.map((item, idx) => (
                     <div key={idx} className="flex items-center justify-between text-xs py-1 border-b border-slate-50">
@@ -833,11 +823,11 @@ export const ReportsScreen: React.FC = () => {
                         <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-600 font-mono text-[10px] font-bold flex items-center justify-center">
                           {idx + 1}
                         </span>
-                        <span className="font-semibold text-slate-800">{item.name}</span>
+                        <span className="font-semibold text-slate-800"><bdi>{item.name}</bdi></span>
                       </div>
                       <div className="flex items-center gap-4">
-                        <span className="text-slate-500 font-mono">{item.qty} units</span>
-                        <span className="font-mono font-bold text-emerald-700">{formatMoney(item.revenueMinor)} PKR</span>
+                        <span className="text-slate-500"><bdi dir="ltr">{item.qty}</bdi> {tr("units")}</span>
+                        <span dir="ltr" className="font-mono font-bold text-emerald-700">{formatMoney(item.revenueMinor)} PKR</span>
                       </div>
                     </div>
                   ))
@@ -848,12 +838,12 @@ export const ReportsScreen: React.FC = () => {
             {/* 24-Hour Sales Density Heatmap */}
             <div className="col-span-5 bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col">
               <div className="flex items-center justify-between mb-1">
-                <h3 className="text-sm font-extrabold text-slate-800">Hourly Activity Heatmap</h3>
-                <span className="text-[10px] font-mono text-slate-400">24 Hours (00:00 - 23:00)</span>
+                <h3 className="text-sm font-extrabold text-slate-800">{tr("Hourly Activity Heatmap")}</h3>
+                <span className="text-[10px] text-slate-400">{tr("24 Hours")} <bdi dir="ltr">(00:00 - 23:00)</bdi></span>
               </div>
-              <p className="text-[11px] text-slate-500 mb-3">Peak shopping and register traffic hours</p>
+              <p className="text-[11px] text-slate-500 mb-3">{tr("Peak shopping and register traffic hours")}</p>
 
-              <div className="grid grid-cols-6 gap-2 flex-1 items-center">
+              <div dir="ltr" className="grid grid-cols-6 gap-2 flex-1 items-center">
                 {analytics.hourlySales.map((val, hour) => {
                   const intensity = Math.round((val / analytics.maxHourly) * 100);
                   const isHigh = intensity > 60;
@@ -889,44 +879,44 @@ export const ReportsScreen: React.FC = () => {
       {activeTab === 'reports' && (
         <div className="flex-1 flex flex-col gap-3 overflow-hidden">
           {/* Filter Presets & Actions Toolbar */}
-          <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between shrink-0">
+          <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-wrap gap-2 items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
               {/* Report Category Selector */}
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Select Report Type</label>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">{tr("Select Report Type")}</label>
                 <select
                   value={reportType}
                   onChange={(e) => setReportType(e.target.value)}
                   className="px-3 py-1.5 text-xs font-bold border border-slate-300 rounded-lg bg-white"
                 >
-                  <optgroup label="Sales & Revenue">
-                    <option value="sales_item">Sales by Item</option>
-                    <option value="sales_category">Sales by Category</option>
-                    <option value="sales_customer">Sales by Customer</option>
-                    <option value="sales_cashier">Sales by Cashier</option>
+                  <optgroup label={tr("Sales & Revenue")}>
+                    <option value="sales_item">{tr("Sales by Item")}</option>
+                    <option value="sales_category">{tr("Sales by Category")}</option>
+                    <option value="sales_customer">{tr("Sales by Customer")}</option>
+                    <option value="sales_cashier">{tr("Sales by Cashier")}</option>
                   </optgroup>
-                  <optgroup label="Financial & Tax">
-                    <option value="profit_loss">Profit & Loss Statement</option>
-                    <option value="tax_vat">VAT Tax Report (Filer/Non-Filer)</option>
-                    <option value="cash_book">Daily Cash Book</option>
+                  <optgroup label={tr("Financial & Tax")}>
+                    <option value="profit_loss">{tr("Profit & Loss Statement")}</option>
+                    <option value="tax_vat">{tr("VAT Tax Report (Filer/Non-Filer)")}</option>
+                    <option value="cash_book">{tr("Daily Cash Book")}</option>
                   </optgroup>
-                  <optgroup label="Inventory & Expiry">
-                    <option value="stock_valuation">Stock Valuation & Movements</option>
-                    <option value="stock_expiry">Near Expiry & Batch Audit</option>
-                    <option value="stock_low">Low Stock Reorder List</option>
+                  <optgroup label={tr("Inventory & Expiry")}>
+                    <option value="stock_valuation">{tr("Stock Valuation & Movements")}</option>
+                    <option value="stock_expiry">{tr("Near Expiry & Batch Audit")}</option>
+                    <option value="stock_low">{tr("Low Stock Reorder List")}</option>
                   </optgroup>
-                  <optgroup label="Debtors & Udhar">
-                    <option value="udhar">Overdue Customer Udhar & Aging (30/60/90)</option>
+                  <optgroup label={tr("Debtors & Udhar")}>
+                    <option value="udhar">{tr("Overdue Customer Udhar & Aging (30/60/90)")}</option>
                   </optgroup>
-                  <optgroup label="Audits & Controls">
-                    <option value="discount_audit">Discount & Void Audit (Cashier/Item/Amount)</option>
+                  <optgroup label={tr("Audits & Controls")}>
+                    <option value="discount_audit">{tr("Discount & Void Audit (Cashier/Item/Amount)")}</option>
                   </optgroup>
                 </select>
               </div>
 
               {/* Date Presets */}
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">Date Range</label>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">{tr("Date Range")}</label>
                 <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border">
                   {(['today', 'yesterday', 'week', 'month'] as const).map((p) => (
                     <button
@@ -936,7 +926,7 @@ export const ReportsScreen: React.FC = () => {
                         datePreset === p ? 'bg-white text-indigo-700 shadow-2xs font-bold' : 'text-slate-600'
                       }`}
                     >
-                      {p}
+                      {tr(p)}
                     </button>
                   ))}
                 </div>
@@ -950,14 +940,14 @@ export const ReportsScreen: React.FC = () => {
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>Print / PDF</span>
+                <span>{tr("Print / PDF")}</span>
               </button>
               <button
                 onClick={handleExportCSV}
                 className="flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Export CSV</span>
+                <span>{tr("Export CSV")}</span>
               </button>
             </div>
           </div>
@@ -965,22 +955,22 @@ export const ReportsScreen: React.FC = () => {
           {/* Report Viewer Table */}
           <div className="flex-1 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
             <div className="p-3 bg-slate-50 border-b flex items-center justify-between text-xs font-bold text-slate-700">
-              <span>{urduLanguage ? 'رپورٹ کا پیش نظارہ' : 'Report Output Grid Preview'}</span>
+              <span>{tr("Report Output Grid Preview")}</span>
               <span className="text-slate-500 font-normal">
-                {invoices.length} transactions analyzed
+                <bdi dir="ltr">{invoices.length}</bdi> {tr("transactions analyzed")}
               </span>
             </div>
 
             <div className="flex-1 overflow-auto">
-              <table className="w-full text-xs text-left border-collapse">
+              <table className="w-full text-xs text-start border-collapse">
                 <thead className="bg-slate-100 text-slate-600 font-bold sticky top-0 border-b">
                   <tr>
                     <th className="p-2.5">#</th>
-                    <th className="p-2.5">Identifier / Code</th>
-                    <th className="p-2.5">Name / Description</th>
-                    <th className="p-2.5 text-right">Quantity</th>
-                    <th className="p-2.5 text-right">Amount / Total (PKR)</th>
-                    <th className="p-2.5 text-center">Status / Tag</th>
+                    <th className="p-2.5">{tr("Identifier / Code")}</th>
+                    <th className="p-2.5">{tr("Name / Description")}</th>
+                    <th className="p-2.5 text-right">{tr("Quantity")}</th>
+                    <th className="p-2.5 text-right">{tr("Amount / Total (PKR)")}</th>
+                    <th className="p-2.5 text-center">{tr("Status / Tag")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
@@ -990,15 +980,15 @@ export const ReportsScreen: React.FC = () => {
                       .map((c, idx) => (
                         <tr key={c.id} className="hover:bg-slate-50">
                           <td className="p-2.5 text-slate-400">{idx + 1}</td>
-                          <td className="p-2.5 font-mono">{c.phone || `CUST-${c.id}`}</td>
-                          <td className="p-2.5 font-bold text-slate-800">{c.name}</td>
+                          <td dir="ltr" className="p-2.5 font-mono">{c.phone || `CUST-${c.id}`}</td>
+                          <td className="p-2.5 font-bold text-slate-800"><bdi>{c.name}</bdi></td>
                           <td className="p-2.5 text-right font-mono">—</td>
-                          <td className="p-2.5 text-right font-mono font-bold text-amber-700">
+                          <td dir="ltr" className="p-2.5 text-right font-mono font-bold text-amber-700">
                             {formatMoney(c.currentBalanceMinor)}
                           </td>
                           <td className="p-2.5 text-center">
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-                              Receivable
+                              {tr("Receivable")}
                             </span>
                           </td>
                         </tr>
@@ -1011,29 +1001,29 @@ export const ReportsScreen: React.FC = () => {
                       return (
                         <tr key={inv.id || idx} className="hover:bg-slate-50">
                           <td className="p-2.5 text-slate-400">{idx + 1}</td>
-                          <td className="p-2.5 font-mono font-bold text-slate-800">#{inv.invoiceNo}</td>
+                          <td dir="ltr" className="p-2.5 font-mono font-bold text-slate-800">#{inv.invoiceNo}</td>
                           <td className="p-2.5">
-                            <div className="font-bold text-slate-800">{inv.customerName || 'CASH SALE'}</div>
-                            <div className="text-[10px] text-slate-400 font-mono">{new Date(inv.date).toLocaleDateString()}</div>
+                            <div className="font-bold text-slate-800"><bdi>{inv.customerName || tr('CASH SALE')}</bdi></div>
+                            <div dir="ltr" className="text-[10px] text-slate-400 font-mono">{new Date(inv.date).toLocaleDateString('en-PK')}</div>
                           </td>
-                          <td className="p-2.5 text-right font-mono text-slate-500">{inv.totalQty} items</td>
+                          <td className="p-2.5 text-right text-slate-500"><bdi dir="ltr">{inv.totalQty}</bdi> {tr("items")}</td>
                           <td className="p-2.5 text-right">
-                            <div className="font-mono text-slate-400 text-[11px]">Gross: {formatMoney(gross)} PKR</div>
-                            <div className="font-mono font-bold text-rose-600">
-                              {disc > 0 ? `-PKR ${toMajor(disc)} (${pct}%)` : 'No Discount'}
+                            <div className="text-slate-400 text-[11px]">{tr("Gross")}: <bdi dir="ltr">{formatMoney(gross)} PKR</bdi></div>
+                            <div className="font-bold text-rose-600">
+                              {disc > 0 ? <bdi dir="ltr">-PKR {toMajor(disc)} ({pct}%)</bdi> : tr('No Discount')}
                             </div>
-                            <div className="font-mono font-bold text-slate-800 text-xs">
-                              Net: {formatMoney(inv.grandTotalMinor)} PKR
+                            <div className="font-bold text-slate-800 text-xs">
+                              {tr("Net")}: <bdi dir="ltr">{formatMoney(inv.grandTotalMinor)} PKR</bdi>
                             </div>
                           </td>
                           <td className="p-2.5 text-center">
                             {disc > 0 ? (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
-                                Discounted ({pct}%)
+                                {tr("Discounted")} <bdi dir="ltr">({pct}%)</bdi>
                               </span>
                             ) : (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
-                                Standard Rate
+                                {tr("Standard Rate")}
                               </span>
                             )}
                           </td>
@@ -1044,13 +1034,13 @@ export const ReportsScreen: React.FC = () => {
                     nearExpiryBatches.map((b, idx) => (
                       <tr key={idx} className="hover:bg-slate-50">
                         <td className="p-2.5 text-slate-400">{idx + 1}</td>
-                        <td className="p-2.5 font-mono text-slate-600">{b.batch_no || 'BATCH-01'}</td>
-                        <td className="p-2.5 font-bold text-slate-800">{b.name}</td>
+                        <td dir="ltr" className="p-2.5 font-mono text-slate-600">{b.batch_no || 'BATCH-01'}</td>
+                        <td className="p-2.5 font-bold text-slate-800"><bdi>{b.name}</bdi></td>
                         <td className="p-2.5 text-right font-mono">{b.current_stock}</td>
-                        <td className="p-2.5 text-right font-mono text-orange-700 font-bold">{b.expiry_date}</td>
+                        <td dir="ltr" className="p-2.5 text-right font-mono text-orange-700 font-bold">{b.expiry_date}</td>
                         <td className="p-2.5 text-center">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800">
-                            Near Expiry
+                            {tr("Near Expiry")}
                           </span>
                         </td>
                       </tr>
@@ -1059,15 +1049,15 @@ export const ReportsScreen: React.FC = () => {
                     analytics.top10Items.map((item, idx) => (
                       <tr key={idx} className="hover:bg-slate-50">
                         <td className="p-2.5 text-slate-400">{idx + 1}</td>
-                        <td className="p-2.5 font-mono text-slate-600">PROD-{idx + 101}</td>
-                        <td className="p-2.5 font-bold text-slate-800">{item.name}</td>
-                        <td className="p-2.5 text-right font-mono">{item.qty} units</td>
-                        <td className="p-2.5 text-right font-mono font-bold text-emerald-700">
+                        <td dir="ltr" className="p-2.5 font-mono text-slate-600">PROD-{idx + 101}</td>
+                        <td className="p-2.5 font-bold text-slate-800"><bdi>{item.name}</bdi></td>
+                        <td className="p-2.5 text-right"><bdi dir="ltr">{item.qty}</bdi> {tr("units")}</td>
+                        <td dir="ltr" className="p-2.5 text-right font-mono font-bold text-emerald-700">
                           {formatMoney(item.revenueMinor)}
                         </td>
                         <td className="p-2.5 text-center">
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                            Active
+                            {tr("Active")}
                           </span>
                         </td>
                       </tr>
@@ -1086,24 +1076,25 @@ export const ReportsScreen: React.FC = () => {
       {activeTab === 'scheduled' && (
         <div className="flex-1 bg-white p-6 rounded-xl border border-slate-200 shadow-sm overflow-y-auto space-y-6">
           <div>
-            <h3 className="text-base font-extrabold text-slate-800 mb-1">Automated Scheduled Reports Export</h3>
-            <p className="text-xs text-slate-500">Configure daily end-of-day automated CSV/PDF report backups saved to local disc</p>
+            <h3 className="text-base font-extrabold text-slate-800 mb-1">{tr("Automated Scheduled Reports Export")}</h3>
+            <p className="text-xs text-slate-500">{tr("Configure daily end-of-day automated CSV/PDF report backups saved to local disc")}</p>
           </div>
 
           <div className="max-w-md space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Daily Export Time</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">{tr("Daily Export Time")}</label>
               <input
                 type="time"
+                dir="ltr"
                 value={scheduledDailyTime}
                 onChange={(e) => setScheduledDailyTime(e.target.value)}
                 className="w-full px-3 py-2 text-sm font-mono font-bold border rounded-lg"
               />
-              <p className="text-[11px] text-slate-400 mt-1">Default 10:00 PM at store closing.</p>
+              <p className="text-[11px] text-slate-400 mt-1">{tr("Default 10:00 PM at store closing.")}</p>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Export File Format</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1">{tr("Export File Format")}</label>
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -1112,7 +1103,7 @@ export const ReportsScreen: React.FC = () => {
                     scheduledFormat === 'csv' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700'
                   }`}
                 >
-                  Excel / CSV Spreadsheet
+                  {tr("Excel / CSV Spreadsheet")}
                 </button>
                 <button
                   type="button"
@@ -1121,15 +1112,15 @@ export const ReportsScreen: React.FC = () => {
                     scheduledFormat === 'pdf' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700'
                   }`}
                 >
-                  Printable PDF Document
+                  {tr("Printable PDF Document")}
                 </button>
               </div>
             </div>
 
             <div className="p-4 bg-slate-50 rounded-xl border flex items-center justify-between">
               <div>
-                <span className="text-xs font-bold text-slate-800">Enable Automated Scheduled Export</span>
-                <p className="text-[11px] text-slate-500">Saves reports to %APPDATA%/ZiaStore/exports</p>
+                <span className="text-xs font-bold text-slate-800">{tr("Enable Automated Scheduled Export")}</span>
+                <p className="text-[11px] text-slate-500">{tr("Saves reports to")} <bdi dir="ltr">%APPDATA%/ZiaStore/exports</bdi></p>
               </div>
               <input
                 type="checkbox"
@@ -1140,10 +1131,10 @@ export const ReportsScreen: React.FC = () => {
             </div>
 
             <button
-              onClick={() => showToast('Scheduled export configuration saved successfully!', 'success')}
+              onClick={() => showToast(tr("Scheduled export configuration saved successfully!"), 'success')}
               className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs transition"
             >
-              Save Schedule Settings
+              {tr("Save Schedule Settings")}
             </button>
           </div>
         </div>

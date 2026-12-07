@@ -791,6 +791,8 @@ export const StaffScreen: React.FC = () => {
       if (res.ok) {
         showToast(`Attendance for ${dateToUse} marked: ${status.toUpperCase()}`, 'success');
         loadAttendance();
+      } else {
+        showToast(res.error || 'Attendance marking failed', 'error');
       }
     } catch (err: any) {
       showToast('Attendance marking failed: ' + err?.message, 'error');
@@ -1249,9 +1251,9 @@ export const StaffScreen: React.FC = () => {
                           <div className="text-[11px] text-slate-500 font-medium mt-0.5">{s.designation || 'Sales Associate'} Ã¢â‚¬Â¢ {s.phone || 'No phone'}</div>
                           {record && (
                             <div className="text-[10px] font-mono text-slate-400 mt-0.5 flex items-center gap-2">
-                              <span>In: {record.clockIn || '09:00 AM'}</span>
+                              <span>In: {record.clockIn || 'Not recorded'}</span>
                               <span>Ã¢â‚¬Â¢</span>
-                              <span>Out: {record.clockOut || '06:00 PM'}</span>
+                              <span>Out: {record.clockOut || 'Not recorded'}</span>
                             </div>
                           )}
                         </div>
@@ -1355,10 +1357,10 @@ export const StaffScreen: React.FC = () => {
                             </span>
                           </div>
                           <div className="col-span-2 font-mono text-[11px] text-slate-600">
-                            {a.clockIn || '09:00 AM'}
+                            {a.clockIn || 'Not recorded'}
                           </div>
                           <div className="col-span-2 font-mono text-[11px] text-slate-600">
-                            {a.clockOut || '06:00 PM'}
+                            {a.clockOut || 'Not recorded'}
                           </div>
                         </div>
                       );

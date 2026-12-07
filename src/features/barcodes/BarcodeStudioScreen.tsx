@@ -25,12 +25,19 @@ import { generateInternalEan13, calculateEan13Checksum } from '../stock/services
 import { encodeCode128B } from '../../shared/lib/code128Svg';
 import { ProductImage3D } from '../../shared/ui/ProductImage3D';
 import type { Product } from '../../../shared/types';
+import { useUiStore } from '../../shared/stores/uiStore';
+import { barcodeText } from './barcodeLanguage';
 
 export type BarcodeFormat = 'EAN13' | 'CODE128' | 'EAN8' | 'UPCA' | 'QR';
 export type LabelPreset = 'thermal_50x30' | 'thermal_40x25' | 'a4_sheet_24' | 'a4_sheet_40';
 
 export const BarcodeStudioScreen: React.FC = () => {
   const { showToast } = useToast();
+  const language = useUiStore(state => state.language);
+  const tx = barcodeText(language);
+  const label = (key: Parameters<typeof tx>[0]) => language === 'ur'
+    ? <span lang="ur" dir="rtl" className="font-urdu">{tx(key)}</span>
+    : tx(key);
 
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -67,7 +74,7 @@ export const BarcodeStudioScreen: React.FC = () => {
         setBarcodeValue(first.barcode || generateInternalEan13(first.id));
       }
     } catch {
-      showToast('Error loading products for barcode studio', 'error');
+      showToast(tx('Error loading products for barcode studio'), 'error');
     } finally {
       setIsLoading(false);
     }
@@ -120,14 +127,14 @@ export const BarcodeStudioScreen: React.FC = () => {
         window.print();
       }
     } catch (e: any) {
-      showToast(e.message || 'Error printing barcode labels', 'error');
+      showToast(e.message || tx('Error printing barcode labels'), 'error');
     } finally {
       setIsPrinting(false);
     }
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F3F6FB] overflow-hidden p-3 gap-3 select-none min-h-0">
+    <div lang={language} dir={language === 'ur' ? 'rtl' : 'ltr'} className="flex-1 flex flex-col bg-[#F3F6FB] overflow-hidden p-3 gap-3 select-none min-h-0">
       {/* Top Banner */}
       <div className="bg-white border border-slate-300 rounded-xl p-3 shadow-2xs flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
@@ -136,13 +143,13 @@ export const BarcodeStudioScreen: React.FC = () => {
           </div>
           <div>
             <h1 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-              <span>🏷️ Professional Barcode Generator & Thermal Label Studio</span>
+              {label('🏷️ Professional Barcode Generator & Thermal Label Studio')}
               <span className="text-[10px] bg-purple-100 text-purple-800 font-bold px-2 py-0.5 rounded-full border border-purple-200">
-                Direct Thermal / A4 Print
+                {label('Direct Thermal / A4 Print')}
               </span>
             </h1>
             <p className="text-xs text-slate-500">
-              Generate standardized retail barcodes (EAN-13, Code 128, QR), design labels, and print in one click without popup dialogs.
+              {label('Generate standardized retail barcodes (EAN-13, Code 128, QR), design labels, and print in one click without popup dialogs.')}
             </p>
           </div>
         </div>
@@ -154,7 +161,7 @@ export const BarcodeStudioScreen: React.FC = () => {
             className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold flex items-center gap-1.5 transition"
           >
             <Sparkles className="w-4 h-4 text-indigo-600" />
-            <span>Generate Valid EAN-13</span>
+            {label('Generate Valid EAN-13')}
           </button>
           <button
             type="button"
@@ -163,7 +170,7 @@ export const BarcodeStudioScreen: React.FC = () => {
             className="px-4 py-1.5 bg-[#4338CA] hover:bg-[#3730A3] text-white rounded-lg text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition"
           >
             <Printer className="w-4 h-4" />
-            <span>Direct Print ({copies} Copies)</span>
+            <span>{language === 'ur' ? <>{label('Direct Print')} <bdi dir="ltr" className="font-mono">({copies})</bdi> {label('Copies')}</> : `Direct Print (${copies} Copies)`}</span>
           </button>
         </div>
       </div>
@@ -175,25 +182,25 @@ export const BarcodeStudioScreen: React.FC = () => {
           <div className="p-3 border-b border-slate-200 bg-slate-50/70 shrink-0">
             <h2 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <Package className="w-4 h-4 text-slate-600" />
-              <span>Select Product to Label</span>
+              {label('Select Product to Label')}
             </h2>
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+              <Search className="w-3.5 h-3.5 absolute start-2.5 top-2.5 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search catalog by name or code..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium"
+                placeholder={tx('Search catalog by name or code...')}
+                className="w-full ps-8 pe-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 font-medium"
               />
             </div>
           </div>
 
           <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
             {isLoading ? (
-              <div className="p-8 text-center text-xs text-slate-400">Loading catalog items...</div>
+              <div className="p-8 text-center text-xs text-slate-400">{label('Loading catalog items...')}</div>
             ) : filteredProducts.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-400">No matching products found.</div>
+              <div className="p-8 text-center text-xs text-slate-400">{label('No matching products found.')}</div>
             ) : (
               filteredProducts.map((p) => {
                 const isSelected = selectedProduct?.id === p.id;
@@ -214,19 +221,19 @@ export const BarcodeStudioScreen: React.FC = () => {
                       <div className="min-w-0">
                         <div className="font-bold text-slate-900 truncate">{p.name}</div>
                         <div className="text-[10px] text-slate-500 font-mono flex items-center gap-2">
-                          <span>Code: {p.barcode || p.sku}</span>
-                          <span>Stock: {p.currentStock}</span>
+                          <span>{label('Code')}: <bdi dir="ltr">{p.barcode || p.sku}</bdi></span>
+                          <span>{label('Stock')}: <bdi dir="ltr">{p.currentStock}</bdi></span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
+                    <div className="text-end shrink-0" dir="ltr">
                       <div className="font-extrabold text-blue-700 font-mono">
                         {toMajor(p.salePriceMinor)} PKR
                       </div>
                       {p.wholesalePriceMinor ? (
                         <div className="text-[10px] text-teal-700 font-mono">
-                          WS: {toMajor(p.wholesalePriceMinor)}
+                          {label('WS')}: <bdi dir="ltr">{toMajor(p.wholesalePriceMinor)}</bdi>
                         </div>
                       ) : null}
                     </div>
@@ -242,16 +249,17 @@ export const BarcodeStudioScreen: React.FC = () => {
           <div>
             <h2 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <Sliders className="w-4 h-4 text-indigo-600" />
-              <span>Label Configuration</span>
+              {label('Label Configuration')}
             </h2>
           </div>
 
           {/* Barcode Value */}
           <div>
-            <label className="text-xs font-bold text-slate-700 block mb-1">Barcode Value / Data Payload *</label>
+            <label className="text-xs font-bold text-slate-700 block mb-1">{label('Barcode Value / Data Payload *')}</label>
             <div className="flex gap-2">
               <input
                 type="text"
+                dir="ltr"
                 value={barcodeValue}
                 onChange={(e) => setBarcodeValue(e.target.value)}
                 className="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-mono font-bold focus:ring-2 focus:ring-indigo-500 focus:outline-none"
@@ -260,7 +268,7 @@ export const BarcodeStudioScreen: React.FC = () => {
                 type="button"
                 onClick={handleAutoGenerateEan}
                 className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg text-xs font-bold flex items-center gap-1 transition"
-                title="Generate EAN-13"
+                title={tx('Generate EAN-13')}
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
@@ -270,38 +278,38 @@ export const BarcodeStudioScreen: React.FC = () => {
           {/* Symbology and Preset */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Symbology</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">{label('Symbology')}</label>
               <select
                 value={format}
                 onChange={(e) => setFormat(e.target.value as BarcodeFormat)}
                 className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white"
               >
-                <option value="EAN13">EAN-13 (Standard Retail)</option>
-                <option value="CODE128">Code 128 (Alphanumeric)</option>
-                <option value="EAN8">EAN-8 (Compact)</option>
-                <option value="UPCA">UPC-A (US Standard)</option>
-                <option value="QR">QR Code (2D Data)</option>
+                <option value="EAN13">{tx('EAN-13 (Standard Retail)')}</option>
+                <option value="CODE128">{tx('Code 128 (Alphanumeric)')}</option>
+                <option value="EAN8">{tx('EAN-8 (Compact)')}</option>
+                <option value="UPCA">{tx('UPC-A (US Standard)')}</option>
+                <option value="QR">{tx('QR Code (2D Data)')}</option>
               </select>
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Label Layout Preset</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">{label('Label Layout Preset')}</label>
               <select
                 value={preset}
                 onChange={(e) => setPreset(e.target.value as LabelPreset)}
                 className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white"
               >
-                <option value="thermal_50x30">Thermal 50mm × 30mm</option>
-                <option value="thermal_40x25">Thermal 40mm × 25mm</option>
-                <option value="a4_sheet_24">A4 Sheet (24 labels/page)</option>
-                <option value="a4_sheet_40">A4 Sheet (40 labels/page)</option>
+                <option value="thermal_50x30">{tx('Thermal 50mm × 30mm')}</option>
+                <option value="thermal_40x25">{tx('Thermal 40mm × 25mm')}</option>
+                <option value="a4_sheet_24">{tx('A4 Sheet (24 labels/page)')}</option>
+                <option value="a4_sheet_40">{tx('A4 Sheet (40 labels/page)')}</option>
               </select>
             </div>
           </div>
 
           {/* Store Name Header */}
           <div>
-            <label className="text-xs font-bold text-slate-700 block mb-1">Store Name on Label</label>
+            <label className="text-xs font-bold text-slate-700 block mb-1">{label('Store Name on Label')}</label>
             <input
               type="text"
               value={customStoreName}
@@ -313,7 +321,7 @@ export const BarcodeStudioScreen: React.FC = () => {
           {/* Label Elements Included */}
           <div className="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2.5">
             <span className="text-[11px] font-bold text-slate-700 block uppercase tracking-wider">
-              Included Elements on Label
+              {label('Included Elements on Label')}
             </span>
             <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-slate-700">
               <label className="flex items-center gap-2 cursor-pointer">
@@ -323,7 +331,7 @@ export const BarcodeStudioScreen: React.FC = () => {
                   onChange={(e) => setShowStoreName(e.target.checked)}
                   className="w-3.5 h-3.5 rounded text-indigo-600"
                 />
-                <span>Store Header</span>
+                {label('Store Header')}
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer">
@@ -333,7 +341,7 @@ export const BarcodeStudioScreen: React.FC = () => {
                   onChange={(e) => setShowUrduName(e.target.checked)}
                   className="w-3.5 h-3.5 rounded text-indigo-600"
                 />
-                <span>Urdu / Alt Title</span>
+                {label('Urdu / Alt Title')}
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer">
@@ -343,7 +351,7 @@ export const BarcodeStudioScreen: React.FC = () => {
                   onChange={(e) => setShowPrice(e.target.checked)}
                   className="w-3.5 h-3.5 rounded text-indigo-600"
                 />
-                <span>Retail Price (PKR)</span>
+                {label('Retail Price (PKR)')}
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer">
@@ -353,7 +361,7 @@ export const BarcodeStudioScreen: React.FC = () => {
                   onChange={(e) => setShowWholesalePrice(e.target.checked)}
                   className="w-3.5 h-3.5 rounded text-indigo-600"
                 />
-                <span>Wholesale Rate</span>
+                {label('Wholesale Rate')}
               </label>
 
               <label className="flex items-center gap-2 cursor-pointer">
@@ -363,7 +371,7 @@ export const BarcodeStudioScreen: React.FC = () => {
                   onChange={(e) => setShowExpiry(e.target.checked)}
                   className="w-3.5 h-3.5 rounded text-indigo-600"
                 />
-                <span>Expiry Date Tag</span>
+                {label('Expiry Date Tag')}
               </label>
             </div>
           </div>
@@ -371,8 +379,8 @@ export const BarcodeStudioScreen: React.FC = () => {
           {/* Print Copies */}
           <div className="flex items-center justify-between p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl">
             <div>
-              <div className="text-xs font-bold text-slate-800">Print Quantity (Copies)</div>
-              <div className="text-[10px] text-slate-500">Number of barcode stickers to output</div>
+              <div className="text-xs font-bold text-slate-800">{label('Print Quantity (Copies)')}</div>
+              <div className="text-[10px] text-slate-500">{label('Number of barcode stickers to output')}</div>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -384,6 +392,7 @@ export const BarcodeStudioScreen: React.FC = () => {
               </button>
               <input
                 type="number"
+                dir="ltr"
                 min="1"
                 max="1000"
                 value={copies}
@@ -405,11 +414,11 @@ export const BarcodeStudioScreen: React.FC = () => {
         <div className="col-span-4 bg-white rounded-xl border border-slate-300 shadow-2xs p-5 flex flex-col items-center justify-between min-h-0">
           <div className="w-full flex items-center justify-between border-b pb-2">
             <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-              <span>👁️ Live Label Preview</span>
-              <span className="text-[10px] text-slate-400 font-normal">({preset})</span>
+              {label('👁️ Live Label Preview')}
+              <span dir="ltr" className="text-[10px] text-slate-400 font-normal">({preset})</span>
             </span>
             <span className="text-[10px] font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-600">
-              Format: {format}
+              {label('Format')}: <bdi dir="ltr">{format}</bdi>
             </span>
           </div>
 
@@ -423,7 +432,7 @@ export const BarcodeStudioScreen: React.FC = () => {
               )}
 
               <div className="font-extrabold text-xs text-slate-900 mt-1 line-clamp-1 w-full">
-                {selectedProduct ? selectedProduct.name : 'Sample Product'}
+                {selectedProduct ? selectedProduct.name : label('Sample Product')}
               </div>
 
               {showUrduName && selectedProduct?.nameAlt && (
@@ -464,17 +473,17 @@ export const BarcodeStudioScreen: React.FC = () => {
               {/* Price & Wholesale Details */}
               <div className="flex items-center justify-between w-full border-t border-slate-300 pt-1 text-[11px]">
                 {showPrice && (
-                  <span className="font-mono font-black text-slate-900 text-xs">
+                  <span dir="ltr" className="font-mono font-black text-slate-900 text-xs">
                     {selectedProduct ? `${toMajor(selectedProduct.salePriceMinor)} PKR` : '3,099 PKR'}
                   </span>
                 )}
                 {showWholesalePrice && selectedProduct?.wholesalePriceMinor && (
-                  <span className="font-mono text-teal-800 font-bold text-[10px]">
+                  <span dir="ltr" className="font-mono text-teal-800 font-bold text-[10px]">
                     WS: {toMajor(selectedProduct.wholesalePriceMinor)}
                   </span>
                 )}
                 {showExpiry && (
-                  <span className="font-mono text-slate-600 text-[10px]">Exp: 10/2026</span>
+                  <span dir="ltr" className="font-mono text-slate-600 text-[10px]">Exp: 10/2026</span>
                 )}
               </div>
             </div>
@@ -489,7 +498,7 @@ export const BarcodeStudioScreen: React.FC = () => {
               className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 shadow-md transition"
             >
               <Printer className="w-4 h-4" />
-              <span>Direct Print ({copies} Labels)</span>
+              <span>{language === 'ur' ? <>{label('Direct Print')} <bdi dir="ltr" className="font-mono">({copies})</bdi> {label('Labels')}</> : `Direct Print (${copies} Labels)`}</span>
             </button>
           </div>
         </div>

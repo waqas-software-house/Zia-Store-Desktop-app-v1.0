@@ -12,6 +12,7 @@ import { toMinor } from '../../../../shared/money';
 import { useToast } from '../../../shared/ui/Toast';
 import { soundPack } from '../../../shared/lib/soundPack';
 import { appApi } from '../../../shared/api';
+import { useStockLocale } from '../stockLocale';
 
 interface CsvImportModalProps {
   isOpen: boolean;
@@ -34,6 +35,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
   onSuccess,
 }) => {
   const { showToast } = useToast();
+  const { dir, copy, label, isolate } = useStockLocale();
   const [csvText, setCsvText] = useState('');
   const [parsedRows, setParsedRows] = useState<ParsedRow[]>([]);
   const [isImporting, setIsImporting] = useState(false);
@@ -56,7 +58,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
       const parts = line.split(',').map((p) => p.replace(/^"|"$/g, '').trim());
       if (parts.length >= 2) {
         rows.push({
-          name: parts[0] || `Imported Item ${i}`,
+          name: parts[0] || copy(`Imported Item ${i}`, `درآمد شدہ چیز ${isolate(i)}`),
           sku: parts[1] || `SKU-${Date.now().toString().slice(-4)}-${i}`,
           barcode: parts[2] || '',
           cost: parseFloat(parts[3]) || 0,
@@ -92,7 +94,7 @@ Green Tea 100g,TEA-001,89640004,150,190,60`;
 
   const handleCommitImport = async () => {
     if (parsedRows.length === 0) {
-      showToast('No rows to import', 'error');
+      showToast(copy("No rows to import", "درآمد کے لیے کوئی قطار نہیں"), 'error');
       return;
     }
 
@@ -112,33 +114,34 @@ Green Tea 100g,TEA-001,89640004,150,190,60`;
       }
 
       soundPack.playPaymentSuccess();
-      showToast(`Imported ${parsedRows.length} products successfully!`, 'success');
+      showToast(copy(`Imported ${parsedRows.length} products successfully!`, `${isolate(parsedRows.length)} مصنوعات درآمد ہو گئیں`), 'success');
       onSuccess();
       onClose();
     } catch (err: any) {
       soundPack.playError();
-      showToast(err.message || 'Import error', 'error');
+      showToast(err.message || copy("Import error", "اسٹاک درآمد نہیں ہو سکا"), 'error');
     } finally {
       setIsImporting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
+    <div dir={dir} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
       <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-300 flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="bg-[#0f766e] px-6 py-4 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <FileSpreadsheet className="w-5 h-5 text-teal-200" />
             <div>
-              <h3 className="text-base font-extrabold">CSV / Excel Inventory Import</h3>
+              <h3 className="text-base font-extrabold">{label("CSV / Excel Inventory Import", "اسٹاک درآمد کریں (CSV / Excel)")}</h3>
               <p className="text-xs text-teal-100">
-                Upload or paste CSV rows with Name, SKU, Barcode, Cost, SalePrice, and Stock
+                {label("Upload or paste CSV rows with Name, SKU, Barcode, Cost, SalePrice, and Stock", `فائل اپ لوڈ کریں یا یہ کالم چسپاں کریں: ${isolate('Name, SKU, Barcode, Cost, SalePrice, Stock')}`)}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label={copy("Close", "بند کریں")}
             className="p-1 hover:bg-white/20 rounded-full transition text-teal-100 hover:text-white"
           >
             <X className="w-5 h-5" />
@@ -151,7 +154,7 @@ Green Tea 100g,TEA-001,89640004,150,190,60`;
             <label className="flex-1 border-2 border-dashed border-slate-300 hover:border-teal-500 rounded-xl p-4 text-center cursor-pointer bg-slate-50 transition">
               <Upload className="w-6 h-6 text-slate-400 mx-auto mb-1" />
               <span className="text-xs font-bold text-slate-700 block">
-                Click to browse CSV file or drag & drop here
+                {label("Click to browse CSV file or drag & drop here", "CSV فائل منتخب کریں یا یہاں گھسیٹ کر چھوڑیں")}
               </span>
               <input
                 type="file"
@@ -166,16 +169,16 @@ Green Tea 100g,TEA-001,89640004,150,190,60`;
               onClick={handleLoadSampleData}
               className="px-4 py-3 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-xl text-xs font-bold transition h-full"
             >
-              Load Sample Data
+              {label("Load Sample Data", "نمونہ لوڈ کریں")}
             </button>
           </div>
 
           {/* Paste CSV Directly */}
           <div>
             <label className="text-xs font-bold text-slate-700 block mb-1">
-              Or Paste Raw CSV Text:
+              {label("Or Paste Raw CSV Text:", "یا CSV متن چسپاں کریں:")}
             </label>
-            <textarea
+            <textarea dir="ltr"
               rows={4}
               value={csvText}
               onChange={(e) => handleParseCsv(e.target.value)}
@@ -188,20 +191,20 @@ Green Tea 100g,TEA-001,89640004,150,190,60`;
           {parsedRows.length > 0 && (
             <div className="border border-slate-200 rounded-xl overflow-hidden">
               <div className="bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-700 flex justify-between">
-                <span>Validated Rows Preview ({parsedRows.length} items found)</span>
-                <span>Ready to commit</span>
+                <span>{label("Validated Rows Preview (", "درست قطاروں کا پیش منظر (")}{parsedRows.length} {label("items found)", "مصنوعات ملیں)")}</span>
+                <span>{label("Ready to commit", "درآمد کے لیے تیار")}</span>
               </div>
               <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 text-xs">
                 {parsedRows.map((r, i) => (
                   <div key={i} className="p-2 px-3 flex items-center justify-between hover:bg-slate-50">
                     <div>
                       <span className="font-bold text-slate-900">{r.name}</span>
-                      <span className="text-slate-400 font-mono ml-2 text-[11px]">
-                        [{r.sku} • {r.barcode || 'No barcode'}]
+                      <span className="text-slate-400 font-mono ms-2 text-[11px]">
+                        [{r.sku} • {r.barcode || copy("No barcode", "بارکوڈ نہیں ہے")}]
                       </span>
                     </div>
                     <div className="font-mono text-slate-700 font-bold">
-                      Cost: {r.cost} PKR | Rate: {r.salePrice} PKR | Stock: {r.stock}
+                      {label("Cost:", "لاگت:")} {r.cost} {label("PKR | Rate:", "PKR · قیمت:")} {r.salePrice} {label("PKR | Stock:", "PKR · اسٹاک:")} {r.stock}
                     </div>
                   </div>
                 ))}
@@ -217,7 +220,7 @@ Green Tea 100g,TEA-001,89640004,150,190,60`;
             onClick={onClose}
             className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
           >
-            Cancel
+            {label("Cancel", "منسوخ کریں")}
           </button>
           <button
             type="button"
@@ -226,7 +229,7 @@ Green Tea 100g,TEA-001,89640004,150,190,60`;
             className="px-6 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition"
           >
             <Check className="w-4 h-4" />
-            {isImporting ? 'Importing...' : `Import ${parsedRows.length} Products`}
+            {isImporting ? copy("Importing...", "درآمد ہو رہی ہے…") : copy(`Import ${parsedRows.length} Products`, `${isolate(parsedRows.length)} مصنوعات درآمد کریں`)}
           </button>
         </div>
       </div>

@@ -124,8 +124,8 @@ export const api = {
     processPayroll:  (staffId: number, month: string, method?: string, notes?: string) =>
                        invoke(IPC_CHANNELS.STAFF_PROCESS_PAYROLL, staffId, month, method, notes),
     getPerformance:  (range?: string)                                              => invoke(IPC_CHANNELS.STAFF_GET_PERFORMANCE, range),
-    recordAttendance:(staffId: number, status: string, notes?: string, clockIn?: string, clockOut?: string) =>
-                       invoke(IPC_CHANNELS.ATTENDANCE_RECORD, staffId, status, notes, clockIn, clockOut),
+    recordAttendance:(staffId: number, status: string, notes?: string, clockIn?: string, clockOut?: string, specificDate?: string) =>
+                       invoke(IPC_CHANNELS.ATTENDANCE_RECORD, staffId, status, notes, clockIn, clockOut, specificDate),
     getAttendance:   (staffId?: number, month?: string)                            => invoke(IPC_CHANNELS.ATTENDANCE_GET, staffId, month),
     salaryAdvance:   (staffId: number, amountMinor: number, notes?: string)        =>
                        invoke(IPC_CHANNELS.SALARY_ADVANCE, staffId, amountMinor, notes),

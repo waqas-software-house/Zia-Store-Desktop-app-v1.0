@@ -17,6 +17,7 @@ import { classifyExpiry, type BatchItem } from '../services/stockCalculations';
 import { useToast } from '../../../shared/ui/Toast';
 import { soundPack } from '../../../shared/lib/soundPack';
 import { appApi } from '../../../shared/api';
+import { useStockLocale } from '../stockLocale';
 
 interface ExpiryReportModalProps {
   isOpen: boolean;
@@ -76,6 +77,7 @@ export const ExpiryReportModal: React.FC<ExpiryReportModalProps> = ({
   onSuccess,
 }) => {
   const { showToast } = useToast();
+  const { dir, copy, label, isolate } = useStockLocale();
   const [batches, setBatches] = useState<BatchItem[]>(INITIAL_DEMO_BATCHES);
   const [windowFilter, setWindowFilter] = useState<'all' | 'expired' | '30' | '60' | '90'>('all');
   const [isWritingOff, setIsWritingOff] = useState(false);
@@ -106,13 +108,13 @@ export const ExpiryReportModal: React.FC<ExpiryReportModalProps> = ({
   // One-click write-off expired stock
   const handleWriteOffExpired = async () => {
     if (expiredBatches.length === 0) {
-      showToast('No expired batches to write off', 'info');
+      showToast(copy("No expired batches to write off", "اسٹاک سے نکالنے کے لیے کوئی میعاد ختم شدہ کھیپ نہیں"), 'info');
       return;
     }
 
     if (
       !confirm(
-        `Are you sure you want to write off ${expiredBatches.length} expired batches (${formatMoney(totalExpiredCostMinor)} PKR total value)? This will deduct stock from inventory.`
+        copy(`Are you sure you want to write off ${expiredBatches.length} expired batches (${formatMoney(totalExpiredCostMinor)} PKR total value)? This will deduct stock from inventory.`, `کیا میعاد ختم ہونے والی ${isolate(expiredBatches.length)} کھیپیں اسٹاک سے نکال دیں؟ کل لاگت ${isolate(`${formatMoney(totalExpiredCostMinor)} PKR`)} ہے۔ موجودہ اسٹاک کم ہو جائے گا۔`)
       )
     ) {
       return;
@@ -130,32 +132,33 @@ export const ExpiryReportModal: React.FC<ExpiryReportModalProps> = ({
 
       setBatches((prev) => prev.filter((b) => !b.expiryDate || new Date(b.expiryDate).getTime() > Date.now()));
       soundPack.playRemove();
-      showToast(`Written off ${expiredBatches.length} expired batches from stock!`, 'success');
+      showToast(copy(`Written off ${expiredBatches.length} expired batches from stock!`, `میعاد ختم ہونے والی ${isolate(expiredBatches.length)} کھیپیں اسٹاک سے نکال دی گئیں`), 'success');
       onSuccess();
     } catch (err: any) {
       soundPack.playError();
-      showToast(err.message || 'Error writing off stock', 'error');
+      showToast(err.message || copy("Error writing off stock", "میعاد ختم شدہ اسٹاک نہیں نکالا جا سکا"), 'error');
     } finally {
       setIsWritingOff(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
+    <div dir={dir} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
       <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden border border-slate-300 flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="bg-[#B45309] px-6 py-4 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="w-5 h-5 text-amber-200" />
             <div>
-              <h3 className="text-base font-extrabold">Product Expiry & FEFO Batch Monitor</h3>
+              <h3 className="text-base font-extrabold">{label("Product Expiry & FEFO Batch Monitor", "میعاد ختم ہونے کی نگرانی (FEFO)")}</h3>
               <p className="text-xs text-amber-100">
-                Monitor approaching expiry dates across batches and write-off expired items
+                {label("Monitor approaching expiry dates across batches and write-off expired items", "کھیپوں کی میعاد چیک کریں اور میعاد ختم ہونے والی اشیا اسٹاک سے نکالیں")}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label={copy("Close", "بند کریں")}
             className="p-1 hover:bg-white/20 rounded-full transition text-amber-100 hover:text-white"
           >
             <X className="w-5 h-5" />
@@ -166,11 +169,11 @@ export const ExpiryReportModal: React.FC<ExpiryReportModalProps> = ({
         <div className="p-4 bg-amber-50/60 border-b border-amber-200 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-1.5 bg-white border border-amber-300 rounded-xl p-1 text-xs">
             {[
-              { id: 'all', label: 'All Batches' },
-              { id: 'expired', label: `Expired (${expiredBatches.length})` },
-              { id: '30', label: '≤ 30 Days' },
-              { id: '60', label: '≤ 60 Days' },
-              { id: '90', label: '≤ 90 Days' },
+              { id: 'all', label: copy("All Batches", "تمام کھیپیں") },
+              { id: 'expired', label: copy(`Expired (${expiredBatches.length})`, `میعاد ختم (${isolate(expiredBatches.length)})`) },
+              { id: '30', label: copy("≤ 30 Days", `${isolate('≤ 30')} دن`) },
+              { id: '60', label: copy("≤ 60 Days", `${isolate('≤ 60')} دن`) },
+              { id: '90', label: copy("≤ 90 Days", `${isolate('≤ 90')} دن`) },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -194,7 +197,7 @@ export const ExpiryReportModal: React.FC<ExpiryReportModalProps> = ({
             className="px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            Write-Off Expired ({formatMoney(totalExpiredCostMinor)} PKR)
+            {label("Write-Off Expired (", "میعاد ختم شدہ اسٹاک نکالیں (")}{formatMoney(totalExpiredCostMinor)} PKR)
           </button>
         </div>
 
@@ -203,13 +206,13 @@ export const ExpiryReportModal: React.FC<ExpiryReportModalProps> = ({
           <table className="w-full text-xs border-collapse">
             <thead className="bg-[#DCE3F7] text-slate-800 font-bold border-b border-slate-300 sticky top-0 z-10">
               <tr>
-                <th className="py-2.5 px-3 text-left">Product / SKU</th>
-                <th className="py-2.5 px-3 text-left w-32">Batch No</th>
-                <th className="py-2.5 px-3 text-center w-28">Expiry Date</th>
-                <th className="py-2.5 px-3 text-center w-28">Days Left</th>
-                <th className="py-2.5 px-3 text-right w-20">Units</th>
-                <th className="py-2.5 px-3 text-right w-28">Unit Cost</th>
-                <th className="py-2.5 px-3 text-right w-32">Total Cost</th>
+                <th className="py-2.5 px-3 text-start">{label("Product / SKU", "مصنوعات / SKU")}</th>
+                <th className="py-2.5 px-3 text-start w-32">{label("Batch No", "کھیپ نمبر")}</th>
+                <th className="py-2.5 px-3 text-center w-28">{label("Expiry Date", "تاریخِ تنسیخ")}</th>
+                <th className="py-2.5 px-3 text-center w-28">{label("Days Left", "باقی دن")}</th>
+                <th className="py-2.5 px-3 text-end w-20">{label("Units", "تعداد")}</th>
+                <th className="py-2.5 px-3 text-end w-28">{label("Unit Cost", "فی عدد لاگت")}</th>
+                <th className="py-2.5 px-3 text-end w-32">{label("Total Cost", "کل لاگت")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -222,7 +225,7 @@ export const ExpiryReportModal: React.FC<ExpiryReportModalProps> = ({
                 >
                   <td className="py-2.5 px-3">
                     <div className="font-bold text-slate-900">{b.productName}</div>
-                    <div className="text-[10px] text-slate-400 font-mono">SKU: {b.sku}</div>
+                    <div className="text-[10px] text-slate-400 font-mono">{label("SKU:", "SKU:")} {b.sku}</div>
                   </td>
 
                   <td className="py-2.5 px-3 font-mono font-bold text-slate-700">{b.batchNo}</td>
@@ -243,21 +246,21 @@ export const ExpiryReportModal: React.FC<ExpiryReportModalProps> = ({
 
                   <td className="py-2.5 px-3 text-center font-mono font-bold">
                     {b.isExpired ? (
-                      <span className="text-rose-600 font-extrabold">Expired ({Math.abs(b.daysRemaining)}d ago)</span>
+                      <span className="text-rose-600 font-extrabold">{label("Expired (", "میعاد ختم (")}{Math.abs(b.daysRemaining)}{label("d ago)", "دن پہلے)")}</span>
                     ) : (
                       <span className={b.daysRemaining <= 30 ? 'text-amber-700' : 'text-slate-600'}>
-                        {b.daysRemaining} days
+                        {b.daysRemaining} {label("days", "دن")}
                       </span>
                     )}
                   </td>
 
-                  <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-800">{b.qty}</td>
+                  <td className="py-2.5 px-3 text-end font-mono font-bold text-slate-800">{b.qty}</td>
 
-                  <td className="py-2.5 px-3 text-right font-mono text-slate-600">
+                  <td className="py-2.5 px-3 text-end font-mono text-slate-600">
                     {formatMoney(b.costMinor)}
                   </td>
 
-                  <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
+                  <td className="py-2.5 px-3 text-end font-mono font-bold text-slate-900">
                     {formatMoney(b.totalCostMinor)} PKR
                   </td>
                 </tr>
@@ -269,14 +272,14 @@ export const ExpiryReportModal: React.FC<ExpiryReportModalProps> = ({
         {/* Footer */}
         <div className="bg-slate-50 px-6 py-3 border-t border-slate-200 flex justify-between items-center shrink-0">
           <span className="text-xs text-slate-500 font-medium">
-            Showing {filtered.length} batch records
+            {label("Showing", "کل")} {filtered.length} {label("batch records", "کھیپیں")}
           </span>
           <button
             type="button"
             onClick={onClose}
             className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition"
           >
-            Close
+            {label("Close", "بند کریں")}
           </button>
         </div>
       </div>

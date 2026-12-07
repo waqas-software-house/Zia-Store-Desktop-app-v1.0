@@ -1,7 +1,9 @@
-// src/shared/ui/Dialog.tsx — Accessible Dialog, Drawer, ConfirmDialog
+// src/shared/ui/Dialog.tsx — Accessible Portal Dialog, Drawer, ConfirmDialog (nested Escape-safe)
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, AlertTriangle } from 'lucide-react';
 import { Button } from './Button';
+import { useModalEscape } from '../lib/modalStack';
 
 /* ── Generic Dialog ──────────────────────────────────────────────────────── */
 export interface DialogProps {
@@ -21,13 +23,8 @@ export const Dialog: React.FC<DialogProps> = ({
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  // Trap escape key
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [open, onClose]);
+  // Nested-safe global Escape key (closes only topmost dialog)
+  useModalEscape(open, onClose);
 
   // Focus trap
   useEffect(() => {
@@ -36,31 +33,32 @@ export const Dialog: React.FC<DialogProps> = ({
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
-      className="dialog-backdrop"
+      className="dialog-backdrop fixed inset-0 z-[9940] flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm"
       onClick={closeOnBackdrop ? onClose : undefined}
       role="dialog"
       aria-modal="true"
     >
       <div
         ref={dialogRef}
-        className={`dialog w-full ${sizeClass[size]}`}
+        className={`dialog w-full ${sizeClass[size]} max-h-[calc(100vh-32px)] flex flex-col overflow-hidden`}
         onClick={(e) => e.stopPropagation()}
         tabIndex={-1}
       >
         {title && (
-          <div className="dialog-header">
+          <div className="dialog-header shrink-0">
             <h2 className="dialog-title">{title}</h2>
-            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close (Esc)" title="Close (Esc)">
               <X className="w-4 h-4" />
             </Button>
           </div>
         )}
-        {children}
-        {footer && <div className="dialog-footer">{footer}</div>}
+        <div className="flex-1 min-h-0 overflow-y-auto">{children}</div>
+        {footer && <div className="dialog-footer shrink-0">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
@@ -74,29 +72,25 @@ export interface DrawerProps {
 }
 
 export const Drawer: React.FC<DrawerProps> = ({ open, onClose, title, children, footer }) => {
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [open, onClose]);
+  useModalEscape(open, onClose);
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <>
-      <div className="drawer-backdrop" onClick={onClose} />
-      <div className="drawer" role="dialog" aria-modal="true">
-        <div className="drawer-header">
+      <div className="drawer-backdrop z-[9930]" onClick={onClose} />
+      <div className="drawer z-[9940]" role="dialog" aria-modal="true">
+        <div className="drawer-header shrink-0">
           {title && <span className="drawer-title">{title}</span>}
-          <Button variant="ghost" size="icon" onClick={onClose}>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close (Esc)">
             <X className="w-4 h-4" />
           </Button>
         </div>
-        <div className="drawer-body">{children}</div>
-        {footer && <div className="drawer-footer">{footer}</div>}
+        <div className="drawer-body flex-1 min-h-0 overflow-y-auto">{children}</div>
+        {footer && <div className="drawer-footer shrink-0">{footer}</div>}
       </div>
-    </>
+    </>,
+    document.body
   );
 };
 

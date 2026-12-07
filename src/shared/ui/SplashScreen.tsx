@@ -1,6 +1,5 @@
 // src/shared/ui/SplashScreen.tsx — Animated splash with branding + DB migration progress
-import React, { useEffect, useState } from 'react';
-import { useI18n } from '../hooks/useI18n';
+import React from 'react';
 import defaultLogo from '../../assets/logo.jpg';
 
 import { StoreLogo } from './StoreLogo';
@@ -17,14 +16,6 @@ interface SplashScreenProps {
   appName?: string;
 }
 
-const loadMessages = [
-  'Connecting to local database…',
-  'Verifying schema migrations…',
-  'Loading product catalogue…',
-  'Initialising secure cashier session…',
-  'Starting POS engine…',
-];
-
 export const SplashScreen: React.FC<SplashScreenProps> = ({
   progress = 0,
   message,
@@ -35,32 +26,27 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   animation = 'fade',
   appName = 'Zia Store Malakand',
 }) => {
-  const { t } = useI18n();
-  const [msgIdx, setMsgIdx] = useState(0);
-
-  // Cycle through loading messages
-  useEffect(() => {
-    const id = setInterval(() => setMsgIdx((i) => (i + 1) % loadMessages.length), 1200);
-    return () => clearInterval(id);
-  }, []);
 
   const background = bgGradient
     ? `linear-gradient(135deg, ${bgGradient})`
     : 'radial-gradient(ellipse at 50% 30%, #1e293b 0%, #0f172a 60%, #080d1a 100%)';
 
-  const cleanPercent = Math.min(100, Math.max(4, Math.round(progress)));
+  const cleanPercent = Number.isFinite(progress) ? Math.min(100, Math.max(0, Math.round(progress))) : 0;
 
   return (
     <div
-      className="splash-root"
+      className="splash-root splash-cinematic"
       style={{ background }}
+      aria-busy={cleanPercent < 100}
     >
       {/* Decorative ambient background rings */}
       <div className="absolute w-[440px] h-[440px] rounded-full border border-blue-500/10 pointer-events-none animate-pulse" />
       <div className="absolute w-[620px] h-[620px] rounded-full border border-indigo-500/5 pointer-events-none" />
+      <div className="splash-cinematic-light" aria-hidden="true" />
+      <div className="splash-cinematic-particles" aria-hidden="true" />
 
       {/* Premium Circular Emblem with Breathing Ambient Glow */}
-      <div className="splash-logo mb-6 relative">
+      <div className="splash-logo splash-cinematic-emblem mb-6 relative">
         <StoreLogo
           size="splash"
           src={logoPath}
@@ -83,7 +69,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
       {/* Progress bar container */}
       <div className="mt-8 flex flex-col items-center gap-2">
-        <div className="w-64 h-2 bg-slate-800/90 rounded-full overflow-hidden p-0.5 border border-slate-700/80 shadow-inner">
+        <div role="progressbar" aria-valuenow={cleanPercent} aria-valuemin={0} aria-valuemax={100} aria-label="Store startup" className="w-64 h-2 bg-slate-800/90 rounded-full overflow-hidden p-0.5 border border-slate-700/80 shadow-inner">
           <div
             className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-400 transition-all duration-300 shadow-[0_0_12px_rgba(59,130,246,0.5)]"
             style={{ width: `${cleanPercent}%` }}
@@ -91,7 +77,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
         </div>
         <div className="flex items-center justify-between w-64 px-1 text-[11px] text-slate-400 font-medium">
           <span className="truncate max-w-[190px] text-slate-300">
-            {message ?? loadMessages[msgIdx]}
+            {message ?? 'Connecting to local database…'}
           </span>
           <span className="font-mono font-bold text-blue-400">
             {cleanPercent}%

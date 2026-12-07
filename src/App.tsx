@@ -29,50 +29,41 @@ import { usePosStore } from './features/pos/posStore';
 import { useUiStore } from './shared/stores/uiStore';
 import { appApi } from './shared/api';
 import type { AppNotification } from './shared/ui/NotificationBell';
+import { loadBootUsers, type BootUser } from './shared/lib/bootstrap';
 
 // ─── Splash + boot sequence ──────────────────────────────────────────────────
-const useSplash = () => {
-  const [showSplash, setShowSplash] = useState(true);
+const useBoot = () => {
+  const [users, setUsers] = useState<BootUser[]>([]);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState('');
   const [progress, setProgress] = useState(0);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const steps = [
-      { delay: 200,  progress: 20 },
-      { delay: 600,  progress: 50 },
-      { delay: 1000, progress: 75 },
-      { delay: 1400, progress: 95 },
-      { delay: 1700, progress: 100, done: true },
-    ];
+    let cancelled = false;
+    let finishTimer: ReturnType<typeof setTimeout> | undefined;
+    setError('');
+    setProgress(0);
+    loadBootUsers(() => appApi.auth.getLoginUsers())
+      .then((actualUsers) => {
+        if (cancelled) return;
+        setUsers(actualUsers);
+        setProgress(100);
+        finishTimer = setTimeout(() => { if (!cancelled) setReady(true); }, 350);
+      })
+      .catch((cause) => { if (!cancelled) setError(cause instanceof Error ? cause.message : 'Unable to start the store'); });
+    return () => { cancelled = true; if (finishTimer) clearTimeout(finishTimer); };
+  }, [attempt]);
 
-    const timers = steps.map(({ delay, progress: p, done }) =>
-      setTimeout(() => {
-        setProgress(p);
-        if (done) setTimeout(() => setShowSplash(false), 300);
-      }, delay)
-    );
-
-    return () => timers.forEach(clearTimeout);
-  }, []);
-
-  return { showSplash, progress };
+  return { ready, progress, users, error, retry: () => setAttempt(a => a + 1) };
 };
 
-// ─── Demo users for login tiles ───────────────────────────────────────────────
-const DEMO_USERS: UserTile[] = [
-  { id: 1, name: 'Zia Admin', roleName: 'Admin' },
-  { id: 2, name: 'Manager',   roleName: 'Manager' },
-  { id: 3, name: 'Cashier',   roleName: 'Cashier' },
-];
-
 // ─── Main app content (post-login) ───────────────────────────────────────────
-const AppContent: React.FC = () => {
+const AppContent: React.FC<{ users: UserTile[] }> = ({ users }) => {
   const [activeNav, setActiveNav] = useState('sales');
   const [activeRail, setActiveRail] = useState('pos');
   const [salesViewMode, setSalesViewMode] = useState<'pos' | 'history'>('pos');
-  const [notifications, setNotifications] = useState<AppNotification[]>([
-    { id: 1, title: 'Low Stock Alert', message: '5 products are below reorder level.', type: 'warning', isRead: false, createdAt: new Date().toISOString() },
-    { id: 2, title: 'Backup Complete', message: 'Automatic backup created successfully.', type: 'success', isRead: false, createdAt: new Date().toISOString() },
-  ]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   const { theme, density, language, isLocked, lock, unlock, setTheme, setDensity, setLanguage, applyTokens } = useUiStore();
 
@@ -82,24 +73,8 @@ const AppContent: React.FC = () => {
   const { newInvoice, holdInvoice, clearCart, undoLastChange } = usePosStore();
   const { showToast } = useToast();
 
-  const [users, setUsers] = useState<UserTile[]>(DEMO_USERS);
-  const [currentUser, setCurrentUser] = useState<{ id: number; name: string; roleName: string; token?: string } | null>(() => {
-    try {
-      const saved = localStorage.getItem('zia_current_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-
-  // Load real login users from database / API
-  useEffect(() => {
-    appApi.auth.getLoginUsers().then((res) => {
-      if (res.ok && res.data && res.data.length > 0) {
-        setUsers(res.data);
-      }
-    }).catch(() => {});
-  }, []);
+  // A persisted renderer object is not proof of a valid session. Reauthenticate on launch.
+  const [currentUser, setCurrentUser] = useState<{ id: number; name: string; roleName: string; token?: string } | null>(null);
 
   useKeyboardShortcuts({
     onNewInvoice: () => newInvoice(),
@@ -388,16 +363,22 @@ const AppContent: React.FC = () => {
 
 // ─── Root ────────────────────────────────────────────────────────────────────
 const App: React.FC = () => {
-  const { showSplash, progress } = useSplash();
+  const { ready, progress, users, error, retry } = useBoot();
 
-  if (showSplash) {
-    return <SplashScreen progress={progress} tagline="Smart Retail Management" />;
+  if (error) {
+    return <div className="splash-root flex flex-col items-center justify-center gap-4 text-white" role="alert">
+      <p>Store startup failed: {error}</p>
+      <button type="button" onClick={retry} className="rounded-lg bg-blue-600 px-4 py-2 font-bold hover:bg-blue-500">Retry connection</button>
+    </div>;
+  }
+  if (!ready) {
+    return <SplashScreen progress={progress} message={progress === 100 ? 'Store users loaded' : 'Connecting to local database…'} tagline="Smart Retail Management" />;
   }
 
   return (
     <ErrorBoundary>
       <ToastProvider>
-        <AppContent />
+        <AppContent users={users} />
       </ToastProvider>
     </ErrorBoundary>
   );

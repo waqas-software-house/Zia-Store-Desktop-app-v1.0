@@ -1,3 +1,4 @@
+import { PosValue, usePosLocale } from '../posLocale';
 // src/features/pos/components/QuickCustomerModal.tsx — Quick Add Customer directly from POS billing
 import React, { useState } from 'react';
 import { UserPlus, X, Check, User } from 'lucide-react';
@@ -17,6 +18,7 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
   onClose,
   onCustomerCreated,
 }) => {
+  const { copy, label, dir, ur } = usePosLocale();
   const { showToast } = useToast();
   const { setCustomer } = usePosStore();
 
@@ -32,7 +34,7 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      showToast('Customer name is required', 'error');
+      showToast(copy("Customer name is required", "کسٹمر کا نام ضروری ہے۔"), 'error');
       return;
     }
 
@@ -54,25 +56,25 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
 
       setCustomer(newId, customerName);
       onCustomerCreated({ id: newId, name: customerName });
-      showToast(`Customer "${customerName}" added and selected!`, 'success');
+      showToast(copy(`Customer "${customerName}" added and selected!`, `کسٹمر ${customerName} شامل اور منتخب ہو گیا۔`), 'success');
       onClose();
     } catch (err: any) {
-      showToast(err.message || 'Error saving customer', 'error');
+      showToast(err.message || copy("Error saving customer", "کسٹمر محفوظ کرنے میں خرابی ہوئی۔"), 'error');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-300">
+    <div dir={dir} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-300">
         {/* Header */}
         <div className="bg-[#1D4ED8] px-5 py-4 text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
             <UserPlus className="w-5 h-5 text-blue-200" />
-            <h3 className="text-sm font-bold">Quick Add New Customer</h3>
+            <h3 className="text-sm font-bold">{label("Quick Add New Customer", "نیا کسٹمر فوری شامل کریں")}</h3>
           </div>
-          <button onClick={onClose} className="p-1 hover:bg-white/20 rounded-full transition">
+          <button onClick={onClose} aria-label={copy("Close", "بند کریں")} className="p-1 hover:bg-white/20 rounded-full transition">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -80,22 +82,24 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-5 space-y-3">
           <div>
-            <label className="text-xs font-bold text-slate-700 block mb-1">Customer Full Name *</label>
+            <label className="text-xs font-bold text-slate-700 block mb-1">{label("Customer Full Name *", "کسٹمر کا پورا نام *")}</label>
             <input
+              dir="auto"
               type="text"
               required
               autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Tariq Mehmood"
+              placeholder={copy("e.g. Tariq Mehmood", "مثلاً طارق محمود")}
               className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-blue-600 focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Phone Number</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">{label("Phone Number", "فون نمبر")}</label>
               <input
+                dir="ltr"
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -104,8 +108,9 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">CNIC Number</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">{label("CNIC Number", "شناختی کارڈ نمبر")}</label>
               <input
+                dir="ltr"
                 type="text"
                 value={cnic}
                 onChange={(e) => setCnic(e.target.value)}
@@ -117,19 +122,20 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Tax Status</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">{label("Tax Status", "ٹیکس کی حیثیت")}</label>
               <select
                 value={taxStatus}
                 onChange={(e) => setTaxStatus(e.target.value as any)}
                 className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold bg-white focus:outline-none"
               >
-                <option value="Non-Filer">Non-Filer</option>
-                <option value="Filer">Filer</option>
+                <option value="Non-Filer">{copy("Non-Filer", "نان فائلر")}</option>
+                <option value="Filer">{copy("Filer", "فائلر")}</option>
               </select>
             </div>
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Credit Limit (PKR)</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">{label("Credit Limit (PKR)", "ادھار کی حد (PKR)")}</label>
               <input
+                dir="ltr"
                 type="number"
                 value={creditLimitStr}
                 onChange={(e) => setCreditLimitStr(e.target.value)}
@@ -144,7 +150,7 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
               onClick={onClose}
               className="px-4 py-2 border rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition"
             >
-              Cancel
+              {label("Cancel", "منسوخ کریں")}
             </button>
             <button
               type="submit"
@@ -152,7 +158,7 @@ export const QuickCustomerModal: React.FC<QuickCustomerModalProps> = ({
               className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
             >
               <Check className="w-4 h-4" />
-              {loading ? 'Saving...' : 'Save & Select'}
+              {loading ? label('Saving...', 'محفوظ ہو رہا ہے…') : label('Save & Select', 'محفوظ اور منتخب کریں')}
             </button>
           </div>
         </form>

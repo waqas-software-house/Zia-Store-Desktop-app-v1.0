@@ -1,9 +1,12 @@
 // src/features/pos/components/DiscountModal.tsx — Advanced Percentage & Automated Discount Manager
+import { PosValue, usePosLocale } from '../posLocale';
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Percent, DollarSign, Sparkles, Check, X, ArrowRight, ShieldCheck, Tag, Info } from 'lucide-react';
 import { toMajor, toMinor, formatMoney } from '../../../../shared/money';
 import { useToast } from '../../../shared/ui/Toast';
 import { soundPack } from '../../../shared/lib/soundPack';
+import { useModalEscape } from '../../../shared/lib/modalStack';
 import type { PosLineItem } from '../posStore';
 
 interface DiscountModalProps {
@@ -35,6 +38,7 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
   onApplyInvoiceDiscountPercent,
   onApplyLineDiscount,
 }) => {
+  const { copy, label, dir, ur } = usePosLocale();
   const { showToast } = useToast();
 
   const [scope, setScope] = useState<'invoice' | 'line'>(initialScope);
@@ -43,6 +47,8 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
   const [amountVal, setAmountVal] = useState<number>(toMajor(currentDiscountMinor) || 0);
   const [discountReason, setDiscountReason] = useState<string>('Standard Customer Discount');
   const [autoApplyRules, setAutoApplyRules] = useState<boolean>(true);
+
+  useModalEscape(isOpen, onClose);
 
   // Synchronize initial scope & values when opened
   useEffect(() => {
@@ -98,35 +104,35 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
   const automatedSuggestions = [
     {
       id: 'vol_10k',
-      title: 'Mega Basket Offer (Orders > 10,000)',
+      title: label('Mega Basket Offer (Orders > 10,000)', 'بڑی خریداری کی پیشکش (10,000 سے زیادہ)'),
       rulePercent: 10,
       minSpend: 10000,
       active: targetSubTotalMajor >= 10000,
-      desc: 'Automatic 10% discount for orders reaching Rs 10,000+',
+      desc: label('Automatic 10% discount for orders reaching Rs 10,000+', 'Rs 10,000 یا زیادہ پر 10% خودکار رعایت'),
     },
     {
       id: 'vol_5k',
-      title: 'High Value Basket (Orders > 5,000)',
+      title: label('High Value Basket (Orders > 5,000)', 'زیادہ مالیت کی پیشکش (5,000 سے زیادہ)'),
       rulePercent: 5,
       minSpend: 5000,
       active: targetSubTotalMajor >= 5000 && targetSubTotalMajor < 10000,
-      desc: 'Automatic 5% discount for orders reaching Rs 5,000+',
+      desc: label('Automatic 5% discount for orders reaching Rs 5,000+', 'Rs 5,000 یا زیادہ پر 5% خودکار رعایت'),
     },
     {
       id: 'tier_wholesale',
-      title: 'Wholesale Tier Discount',
+      title: label('Wholesale Tier Discount', 'تھوک قیمت پر رعایت'),
       rulePercent: 8,
       minSpend: 0,
       active: customerTier === 'Wholesale' || customerTier === 'Tier 1',
-      desc: 'Automatic 8% trade pricing discount',
+      desc: label('Automatic 8% trade pricing discount', 'تھوک پر 8% خودکار رعایت'),
     },
     {
       id: 'tier_vip',
-      title: 'VIP Regular Customer',
+      title: label('VIP Regular Customer', 'خصوصی مستقل کسٹمر'),
       rulePercent: 5,
       minSpend: 0,
       active: customerTier === 'VIP' || customerTier === 'Gold',
-      desc: 'Automatic 5% loyalty privilege discount',
+      desc: label('Automatic 5% loyalty privilege discount', 'مستقل کسٹمر کے لیے 5% خودکار رعایت'),
     },
   ];
 
@@ -134,17 +140,17 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
 
   const handleApply = () => {
     if (targetSubTotalMinor <= 0) {
-      showToast('Add items before applying a discount', 'info');
+      showToast(copy("Add items before applying a discount", "رعایت لگانے سے پہلے اشیا شامل کریں۔"), 'info');
       return;
     }
     if (exceedsAuthorizedLimit) {
-      showToast(`Discount exceeds your authorized limit (${maxDiscountPercent}% max).`, 'error');
+      showToast(copy(`Discount exceeds your authorized limit (${maxDiscountPercent}% max).`, `رعایت آپ کی مجاز حد (${maxDiscountPercent}%) سے زیادہ ہے۔`), 'error');
       return;
     }
     if (scope === 'line' && selectedItem) {
       onApplyLineDiscount(selectedItem.productId, calculatedDiscountMinor);
       soundPack.play('tileClick');
-      showToast(`Item discount of Rs ${toMajor(calculatedDiscountMinor)} applied to ${selectedItem.description}`, 'success');
+      showToast(copy(`Item discount of Rs ${toMajor(calculatedDiscountMinor)} applied to ${selectedItem.description}`, `${selectedItem.description} پر Rs ${toMajor(calculatedDiscountMinor)} کی رعایت لاگو ہوئی۔`), 'success');
     } else {
       if (discountMode === 'percent') {
         onApplyInvoiceDiscountPercent(Math.min(maxDiscountPercent, Math.max(0, percentVal)));
@@ -152,7 +158,7 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
         onApplyInvoiceDiscountAmount(calculatedDiscountMinor);
       }
       soundPack.play('tileClick');
-      showToast(`Invoice discount of Rs ${toMajor(calculatedDiscountMinor)} (${effectivePercent}%) applied`, 'success');
+      showToast(copy(`Invoice discount of Rs ${toMajor(calculatedDiscountMinor)} (${effectivePercent}%) applied`, `انوائس پر Rs ${toMajor(calculatedDiscountMinor)} (${effectivePercent}%) کی رعایت لاگو ہوئی۔`), 'success');
     }
     onClose();
   };
@@ -166,27 +172,36 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
     setPercentVal(0);
     setAmountVal(0);
     soundPack.play('tileClick');
-    showToast('Discount cleared', 'info');
+    showToast(copy("Discount cleared", "رعایت ہٹا دی گئی۔"), 'info');
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
-      <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden flex flex-col">
+  return createPortal(
+    <div dir={dir}
+      className="fixed inset-0 z-[9920] flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-3 sm:p-4 overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-white/20 w-full max-w-lg max-h-[calc(100vh-28px)] overflow-hidden flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
         
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-700 to-indigo-800 text-white px-5 py-3.5 flex items-center justify-between">
+        <div className="bg-gradient-to-r from-blue-700 to-indigo-800 text-white px-5 py-3 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="p-1.5 bg-white/10 rounded-lg">
               <Percent className="w-5 h-5 text-amber-300" />
             </div>
             <div>
-              <h2 className="text-base font-bold tracking-tight">Discount & Promotions Manager</h2>
-              <p className="text-xs text-blue-100">Apply percentage, fixed cash off, or automated basket rules</p>
+              <h2 className="text-base font-bold tracking-tight">{label("Discount & Promotions Manager", "رعایت اور پیشکشوں کا انتظام")}</h2>
+              <p className="text-xs text-blue-100">{label("Apply percentage, fixed cash off, or automated basket rules", "فیصد، مقررہ رقم یا خودکار اصول کے مطابق رعایت لگائیں")}</p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label={copy("Close", "بند کریں")}
             className="text-white/80 hover:text-white hover:bg-white/10 rounded-lg p-1 transition"
           >
             <X className="w-5 h-5" />
@@ -197,7 +212,7 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
         <div className="px-5 pt-4">
           {exceedsAuthorizedLimit && (
             <div className="mb-3 px-3 py-2 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 text-xs font-bold flex items-center justify-between">
-              <span>Exceeds authorized discount limit ({maxDiscountPercent}% max for your role).</span>
+              <span>{label('Exceeds your authorized discount limit:', 'آپ کی مجاز رعایت کی حد سے زیادہ:')} <PosValue>{maxDiscountPercent}%</PosValue></span>
               <span className="font-mono">{effectivePercent}%</span>
             </div>
           )}
@@ -211,7 +226,7 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Whole Invoice (Subtotal: Rs {formatMoney(subTotalMinor)})
+              {label("Whole Invoice (Subtotal: Rs", "پوری انوائس (ذیلی کل:")} {formatMoney(subTotalMinor)})
             </button>
             <button
               type="button"
@@ -223,7 +238,7 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
                   : 'text-slate-600 hover:text-slate-900 disabled:opacity-40'
               }`}
             >
-              Selected Item {selectedItem ? `(${selectedItem.description.slice(0, 14)}...)` : '(None)'}
+              {label("Selected Item", "منتخب آئٹم")} {selectedItem ? `(${selectedItem.description.slice(0, 14)}...)` : '(None)'}
             </button>
           </div>
         </div>
@@ -244,20 +259,20 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
                 setDiscountMode('percent');
                 setPercentVal(activeAutomation.rulePercent);
                 soundPack.play('tileClick');
-                showToast(`Applied ${activeAutomation.rulePercent}% automated discount`, 'success');
+                showToast(copy(`Applied ${activeAutomation.rulePercent}% automated discount`, `${activeAutomation.rulePercent}% خودکار رعایت لاگو ہوئی۔`), 'success');
               }}
               className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded shadow-xs text-xs whitespace-nowrap"
             >
-              Apply {activeAutomation.rulePercent}%
+              {label("Apply", "لاگو کریں")} {activeAutomation.rulePercent}%
             </button>
           </div>
         )}
 
-        <div className="p-5 space-y-4">
+        <div className="p-4 sm:p-5 space-y-3 flex-1 min-h-0 overflow-y-auto">
           {/* Mode Switch: Percentage (%) vs Amount (PKR) */}
           <div className="flex items-center justify-between">
             <label className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-              Discount Calculation Type
+              {label("Discount Calculation Type", "رعایت کا طریقہ")}
             </label>
             <div className="inline-flex rounded-md border border-slate-300 p-0.5 bg-slate-50 text-xs">
               <button
@@ -270,7 +285,7 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
                 }`}
               >
                 <Percent className="w-3.5 h-3.5" />
-                Percentage (%)
+                {label("Percentage (%)", "فیصدی رعایت (%)")}
               </button>
               <button
                 type="button"
@@ -282,7 +297,7 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
                 }`}
               >
                 <DollarSign className="w-3.5 h-3.5" />
-                Fixed (PKR)
+                {label("Fixed (PKR)", "مقررہ رقم (PKR)")}
               </button>
             </div>
           </div>
@@ -292,6 +307,7 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
             <div className="space-y-3">
               <div className="flex items-center gap-3">
                 <input
+                  dir="ltr"
                   type="number"
                   min="0"
                   max="100"
@@ -300,12 +316,12 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
                   onChange={(e) => setPercentVal(Math.max(0, Math.min(100, parseFloat(e.target.value) || 0)))}
                   className="flex-1 text-2xl font-mono font-bold px-3 py-2 border-2 border-blue-400 rounded-lg text-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-500 text-center"
                 />
-                <span className="text-xl font-bold text-slate-500">% OFF</span>
+                <span className="text-xl font-bold text-slate-500">{label("% OFF", "% رعایت")}</span>
               </div>
 
               {/* Quick % Pills */}
               <div>
-                <span className="text-[11px] font-semibold text-slate-500 block mb-1.5">Quick Presets:</span>
+                <span className="text-[11px] font-semibold text-slate-500 block mb-1.5">{label("Quick Presets:", "فوری شرحیں:")}</span>
                 <div className="grid grid-cols-6 gap-1.5">
                   {[0, 3, 5, 10, 15, 20].map((pct) => (
                     <button
@@ -330,6 +346,7 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
               <div className="flex items-center gap-3">
                 <span className="text-sm font-bold text-slate-600">PKR</span>
                 <input
+                  dir="ltr"
                   type="number"
                   min="0"
                   max={targetSubTotalMajor}
@@ -342,7 +359,7 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
 
               {/* Quick Amount Pills */}
               <div>
-                <span className="text-[11px] font-semibold text-slate-500 block mb-1.5">Quick Cash Off:</span>
+                <span className="text-[11px] font-semibold text-slate-500 block mb-1.5">{label("Quick Cash Off:", "فوری نقد رعایت:")}</span>
                 <div className="grid grid-cols-5 gap-1.5">
                   {[50, 100, 200, 500, 1000].map((amt) => (
                     <button
@@ -367,15 +384,15 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
           {/* Live Financial Breakdown Card */}
           <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1.5 text-xs font-semibold">
             <div className="flex justify-between text-slate-600">
-              <span>Target Amount:</span>
+              <span>{label("Target Amount:", "رعایت سے پہلے کی رقم:")}</span>
               <span className="font-mono text-slate-900">Rs {formatMoney(targetSubTotalMinor)}</span>
             </div>
             <div className="flex justify-between text-emerald-700 font-bold">
-              <span>Discount ({effectivePercent}%):</span>
+              <span>{label("Discount", "رعایت")} (<PosValue>{effectivePercent}%</PosValue>):</span>
               <span className="font-mono">- Rs {formatMoney(calculatedDiscountMinor)}</span>
             </div>
             <div className="border-t border-slate-200 pt-1.5 flex justify-between text-sm font-extrabold text-blue-900">
-              <span>Payable After Discount:</span>
+              <span>{label("Payable After Discount:", "رعایت کے بعد قابلِ ادائیگی:")}</span>
               <span className="font-mono text-base">Rs {formatMoney(finalTotalMinor)}</span>
             </div>
           </div>
@@ -383,13 +400,14 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
           {/* Reason / Notes */}
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">
-              Audit Reason / Note (Optional)
+              {label("Audit Reason / Note (Optional)", "رعایت کی وجہ یا نوٹ (اختیاری)")}
             </label>
             <input
+              dir="auto"
               type="text"
               value={discountReason}
               onChange={(e) => setDiscountReason(e.target.value)}
-              placeholder="e.g. Loyalty customer, bulk purchase, damaged box"
+              placeholder={copy("e.g. Loyalty customer, bulk purchase, damaged box", "مثلاً مستقل کسٹمر، زیادہ خریداری یا خراب ڈبہ")}
               className="w-full text-xs px-3 py-1.5 border border-slate-300 rounded focus:outline-none focus:border-blue-500"
             />
           </div>
@@ -402,7 +420,7 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
             onClick={handleReset}
             className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded transition"
           >
-            Clear Discount
+            {label("Clear Discount", "رعایت ہٹائیں")}
           </button>
           <div className="flex items-center gap-2">
             <button
@@ -410,7 +428,7 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
               onClick={onClose}
               className="px-4 py-1.5 bg-white border border-slate-300 text-slate-700 text-xs font-bold rounded hover:bg-slate-50 transition"
             >
-              Cancel
+              {label("Cancel", "منسوخ کریں")}
             </button>
             <button
               type="button"
@@ -418,12 +436,13 @@ export const DiscountModal: React.FC<DiscountModalProps> = ({
               className="px-5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded shadow-xs flex items-center gap-1.5 transition"
             >
               <Check className="w-4 h-4" />
-              Apply Discount
+              {label("Apply Discount", "رعایت لاگو کریں")}
             </button>
           </div>
         </div>
 
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

@@ -40,6 +40,7 @@ export interface ThermalReceiptItem {
 }
 
 export interface ThermalReceiptData {
+  language?: 'en' | 'ur';
   storeName?: string;
   storeUrdu?: string;
   storeTagline?: string;
@@ -73,14 +74,21 @@ export interface ThermalReceiptData {
  * strictly adhering to ~302px / 80mm width with dynamic auto-height.
  */
 export function generateThermalReceiptHtml(data: ThermalReceiptData): string {
+  const isUrdu = data.language === 'ur';
+  const text = (en: string, ur: string) => isUrdu ? ur : en;
+  const ltr = (value: string | number) => `<bdi dir="ltr">${escapeHtml(String(value))}</bdi>`;
+  const auto = (value: string) => `<bdi dir="auto">${escapeHtml(value)}</bdi>`;
+  const amount = (value: number, negative = false) => ltr(`${negative ? '- ' : ''}Rs. ${formatMoney(value)}`);
   const storeName = data.storeName || 'ZIA STORE MALAKAND';
   const storeUrdu = data.storeUrdu || 'ضیاء اسٹور مالاکنڈ';
   const storeTagline = data.storeTagline || 'معیاری اشیاء اور مناسب قیمت';
-  const storeAddress = data.storeAddress || 'Main Bazaar, Malakand, KPK';
+  const storeAddress = data.storeAddress || text('Main Bazaar, Malakand, KPK', 'مرکزی بازار، مالاکنڈ، خیبر پختونخوا');
   const storePhone = data.storePhone || '+92 300 1234567';
-  const cashier = data.cashierName || 'Counter';
-  const customer = data.customerName || 'Cash Sale';
-  const paymentMethod = data.paymentMethod || 'Cash';
+  const cashier = data.cashierName || text('Counter', 'کاؤنٹر');
+  const customer = data.customerName || text('Cash Sale', 'نقد فروخت');
+  const method = data.paymentMethod || 'Cash';
+  const paymentLabels: Record<string, string> = { cash: 'نقد', card: 'کارڈ', bank: 'بینک', split: 'تقسیم شدہ', credit: 'ادھار', wallet: 'ڈیجیٹل بٹوہ' };
+  const paymentMethod = isUrdu ? paymentLabels[method.toLowerCase()] ?? method : method;
   const footerNote = data.footerNote || 'خریدی گئی اشیاء 7 دن کے اندر بل کے ساتھ واپس ہو سکتی ہیں۔';
 
   // Build local QR Code verification payload
@@ -95,7 +103,7 @@ export function generateThermalReceiptHtml(data: ThermalReceiptData): string {
   try {
     qrSvg = QrGenerator.generateSvg(qrRaw, 95, 1);
   } catch (err) {
-    qrSvg = `<div style="font-size:10px;padding:4px;border:1px dashed #000;">* QR ${data.invoiceNo} *</div>`;
+    qrSvg = `<div style="font-size:10px;padding:4px;border:1px dashed #000;">* QR ${ltr(data.invoiceNo)} *</div>`;
   }
 
   const itemsRows = data.items
@@ -103,22 +111,22 @@ export function generateThermalReceiptHtml(data: ThermalReceiptData): string {
       (item) => `
       <tr>
         <td class="col-item">
-          <div class="item-name">${escapeHtml(item.name)}</div>
-          ${item.urduName ? `<div class="item-urdu">${escapeHtml(item.urduName)}</div>` : ''}
+          <div class="item-name">${auto(item.name)}</div>
+          ${item.urduName ? `<div class="item-urdu" lang="ur" dir="rtl">${escapeHtml(item.urduName)}</div>` : ''}
         </td>
-        <td class="col-qty">${item.qty}</td>
-        <td class="col-rate">${formatNum(item.rate)}</td>
-        <td class="col-total">${formatNum(item.total)}</td>
+        <td class="col-qty">${ltr(item.qty)}</td>
+        <td class="col-rate">${ltr(formatNum(item.rate))}</td>
+        <td class="col-total">${ltr(formatNum(item.total))}</td>
       </tr>`
     )
     .join('');
 
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${isUrdu ? 'ur' : 'en'}" dir="${isUrdu ? 'rtl' : 'ltr'}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Receipt #${escapeHtml(String(data.invoiceNo))}</title>
+  <title>${text('Receipt', 'رسید')} #${escapeHtml(String(data.invoiceNo))}</title>
   <style>
     @page {
       size: 80mm auto;
@@ -155,6 +163,16 @@ export function generateThermalReceiptHtml(data: ThermalReceiptData): string {
       overflow: hidden;
     }
 
+    html[lang="ur"] .receipt {
+      font-family: "Jameel Noori Nastaleeq", Tahoma, sans-serif;
+      line-height: 1.85;
+    }
+    html[lang="ur"] .meta-row, html[lang="ur"] .summary-row { gap: 5px; flex-wrap: wrap; }
+    bdi[dir="ltr"], .store-title {
+      font-family: 'Courier New', Courier, monospace;
+      white-space: nowrap;
+    }
+    html[lang="ur"] .qr-label { letter-spacing: 0; }
     .center { text-align: center; }
     .right { text-align: right; }
     .bold { font-weight: 700; }
@@ -247,7 +265,7 @@ export function generateThermalReceiptHtml(data: ThermalReceiptData): string {
 
     .col-item {
       width: 48%;
-      text-align: left;
+      text-align: start;
     }
     .col-qty {
       width: 14%;
@@ -342,6 +360,8 @@ export function generateThermalReceiptHtml(data: ThermalReceiptData): string {
     }
 
     .footer-urdu {
+      font-family: "Jameel Noori Nastaleeq", Tahoma, sans-serif;
+      line-height: 1.95;
       font-size: 11px;
       margin-bottom: 3px;
     }
@@ -374,29 +394,29 @@ export function generateThermalReceiptHtml(data: ThermalReceiptData): string {
     <div class="center">
       ${data.storeLogoBase64 ? `
         <div class="logo-container">
-          <img src="${data.storeLogoBase64}" alt="Logo" class="logo-img" />
+          <img src="${data.storeLogoBase64}" alt="${text('Logo', 'لوگو')}" class="logo-img" />
         </div>` : ''}
-      <div class="store-title">${escapeHtml(storeName)}</div>
-      <div class="urdu-font store-urdu">${escapeHtml(storeUrdu)}</div>
-      <div class="store-tagline">${escapeHtml(storeTagline)}</div>
-      <div class="store-info">${escapeHtml(storeAddress)}</div>
-      <div class="store-info bold">Phone: ${escapeHtml(storePhone)}</div>
+      <div class="store-title" lang="en" dir="ltr">${escapeHtml(storeName)}</div>
+      <div class="urdu-font store-urdu" lang="ur" dir="rtl">${escapeHtml(storeUrdu)}</div>
+      <div class="store-tagline">${auto(storeTagline)}</div>
+      <div class="store-info">${auto(storeAddress)}</div>
+      <div class="store-info bold">${text('Phone', 'فون')}: ${ltr(storePhone)}</div>
     </div>
 
     <div class="divider"></div>
 
     <!-- Metadata -->
     <div class="meta-row">
-      <span>Inv #: <strong>${escapeHtml(String(data.invoiceNo))}</strong></span>
-      <span>Date: ${escapeHtml(data.date)}</span>
+      <span>${text('Inv #', 'بل نمبر')}: <strong>${ltr(data.invoiceNo)}</strong></span>
+      <span>${text('Date', 'تاریخ')}: ${ltr(data.date)}</span>
     </div>
     <div class="meta-row">
-      <span>Time: ${escapeHtml(data.time)}</span>
-      <span>Cashier: ${escapeHtml(cashier)}</span>
+      <span>${text('Time', 'وقت')}: ${ltr(data.time)}</span>
+      <span>${text('Cashier', 'کیشئر')}: ${auto(cashier)}</span>
     </div>
     <div style="margin-top: 1px; font-size: 11px;">
-      Customer: <strong>${escapeHtml(customer)}</strong>
-      ${data.customerUrdu ? `<span class="urdu-font" style="font-size:10.5px;"> (${escapeHtml(data.customerUrdu)})</span>` : ''}
+      ${text('Customer', 'گاہک')}: <strong>${auto(customer)}</strong>
+      ${data.customerUrdu ? `<bdi class="urdu-font" lang="ur" dir="rtl" style="font-size:10.5px;">(${escapeHtml(data.customerUrdu)})</bdi>` : ''}
     </div>
 
     <div class="divider"></div>
@@ -405,10 +425,10 @@ export function generateThermalReceiptHtml(data: ThermalReceiptData): string {
     <table class="items-table">
       <thead>
         <tr>
-          <th class="col-item">Item</th>
-          <th class="col-qty">Qty</th>
-          <th class="col-rate">Rate</th>
-          <th class="col-total">Total</th>
+          <th class="col-item">${text('Item', 'شے')}</th>
+          <th class="col-qty">${text('Qty', 'مقدار')}</th>
+          <th class="col-rate">${text('Rate', 'قیمت')}</th>
+          <th class="col-total">${text('Total', 'کل')}</th>
         </tr>
       </thead>
       <tbody>
@@ -421,52 +441,52 @@ export function generateThermalReceiptHtml(data: ThermalReceiptData): string {
     <!-- Totals -->
     <div>
       <div class="summary-row">
-        <span>Subtotal:</span>
-        <span>Rs. ${formatMoney(data.subtotal)}</span>
+        <span>${text('Subtotal', 'ذیلی کل')}:</span>
+        <span>${amount(data.subtotal)}</span>
       </div>
 
       ${data.discount && data.discount > 0 ? `
       <div class="summary-row">
-        <span>Discount ${data.discountPercent ? `(${data.discountPercent}%)` : ''}:</span>
-        <span>- Rs. ${formatMoney(data.discount)}</span>
+        <span>${text('Discount', 'رعایت')}${data.discountPercent ? ` ${ltr(`(${data.discountPercent}%)`)}` : ''}:</span>
+        <span>${amount(data.discount, true)}</span>
       </div>` : ''}
 
       ${data.tax && data.tax > 0 ? `
       <div class="summary-row">
-        <span>Tax:</span>
-        <span>Rs. ${formatMoney(data.tax)}</span>
+        <span>${text('Tax', 'ٹیکس')}:</span>
+        <span>${amount(data.tax)}</span>
       </div>` : ''}
 
       <div class="divider"></div>
 
       <div class="grand-total-row">
-        <span>TOTAL (کل رقم):</span>
-        <span>Rs. ${formatMoney(data.grandTotal)}</span>
+        <span>${text('TOTAL (<bdi lang="ur" dir="rtl">کل رقم</bdi>)', 'کل رقم')}:</span>
+        <span>${amount(data.grandTotal)}</span>
       </div>
 
       <div class="divider"></div>
 
       <div class="summary-row">
-        <span>Paid (${escapeHtml(paymentMethod)}):</span>
-        <strong class="bolder">Rs. ${formatMoney(data.paidAmount)}</strong>
+        <span>${text('Paid', 'ادا شدہ')} (${escapeHtml(paymentMethod)}):</span>
+        <strong class="bolder">${amount(data.paidAmount)}</strong>
       </div>
 
       ${data.changeAmount && data.changeAmount > 0 ? `
       <div class="summary-row">
-        <span>Change Returned (واپسی):</span>
-        <span>Rs. ${formatMoney(data.changeAmount)}</span>
+        <span>${text('Change Returned (<bdi lang="ur" dir="rtl">واپسی</bdi>)', 'واپس کی گئی نقدی')}:</span>
+        <span>${amount(data.changeAmount)}</span>
       </div>` : ''}
 
       ${data.dueAmount && data.dueAmount > 0 ? `
       <div class="due-row">
-        <span>Remaining Due (بقایا جات):</span>
-        <span>Rs. ${formatMoney(data.dueAmount)}</span>
+        <span>${text('Remaining Due (<bdi lang="ur" dir="rtl">بقایا جات</bdi>)', 'بقایا رقم')}:</span>
+        <span>${amount(data.dueAmount)}</span>
       </div>` : ''}
 
       ${data.customerRunningBalance && data.customerRunningBalance > 0 ? `
       <div class="udhar-row">
-        <span>Total Customer Udhar (کل بقایا ادھار):</span>
-        <span>Rs. ${formatMoney(data.customerRunningBalance)}</span>
+        <span>${text('Total Customer Udhar (<bdi lang="ur" dir="rtl">کل بقایا ادھار</bdi>)', 'گاہک کا کل بقایا ادھار')}:</span>
+        <span>${amount(data.customerRunningBalance)}</span>
       </div>` : ''}
     </div>
 
@@ -477,14 +497,14 @@ export function generateThermalReceiptHtml(data: ThermalReceiptData): string {
       <div class="qr-box">
         ${qrSvg}
       </div>
-      <div class="qr-label">Scan to Verify Bill #${escapeHtml(String(data.invoiceNo))}</div>
+      <div class="qr-label">${text('Scan to Verify Bill', 'بل کی تصدیق کے لیے اسکین کریں')} ${ltr(`#${data.invoiceNo}`)}</div>
     </div>
 
     <!-- Footer Note -->
     <div class="footer">
-      <div class="urdu-font footer-urdu">${escapeHtml(footerNote)}</div>
-      <div>*** Thank you for shopping with us! ***</div>
-      <div class="powered-by">Powered by Zia Store Malakand POS & ERP</div>
+      <div class="footer-urdu" dir="auto">${escapeHtml(footerNote)}</div>
+      <div>*** ${text('Thank you for shopping with us!', 'خریداری کا شکریہ!')} ***</div>
+      <div class="powered-by">${text('Powered by', 'نظام:')} ${ltr('Zia Store Malakand POS & ERP')}</div>
     </div>
   </div>
 </body>

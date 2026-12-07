@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { X, Check, Plus, Minus } from 'lucide-react';
 import type { Product } from '../../../../shared/types';
 import { toMajor } from '../../../../shared/money';
+import { PosValue, usePosLocale } from '../posLocale';
 
 interface QuantityPickerModalProps {
   isOpen: boolean;
@@ -18,6 +19,7 @@ export const QuantityPickerModal: React.FC<QuantityPickerModalProps> = ({
   onConfirm,
 }) => {
   const [qtyStr, setQtyStr] = useState('1');
+  const { copy, label, dir, ur } = usePosLocale();
 
   if (!isOpen || !product) return null;
 
@@ -50,23 +52,23 @@ export const QuantityPickerModal: React.FC<QuantityPickerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-xs w-full overflow-hidden border border-slate-300 animate-in fade-in zoom-in-95 duration-150">
+    <div dir={dir} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-xs w-full max-h-[calc(100dvh-2rem)] overflow-y-auto border border-slate-300 animate-in fade-in zoom-in-95 duration-150">
         <div className="bg-[#00695C] px-5 py-3.5 text-white flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold truncate max-w-[200px]">{product.name}</h3>
+            <h3 className="text-sm font-bold break-words max-w-[200px]">{ur && product.nameAlt ? label(product.name, product.nameAlt) : <bdi>{product.name}</bdi>}</h3>
             <p className="text-[11px] text-teal-100">
-              Unit Rate: {toMajor(product.salePriceMinor)} PKR
+              {label('Unit Rate:', 'فی اکائی قیمت:')} <PosValue>{`${toMajor(product.salePriceMinor)} PKR`}</PosValue>
             </p>
           </div>
-          <button onClick={onClose} className="p-1 hover:bg-white/20 rounded-full transition">
+          <button onClick={onClose} aria-label={copy('Close', 'بند کریں')} className="p-1 hover:bg-white/20 rounded-full transition">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-5 space-y-3">
           {/* Quick preset chips */}
-          <div className="flex gap-1.5 justify-center flex-wrap">
+          <div dir="ltr" className="flex gap-1.5 justify-center flex-wrap">
             {(isWeightProduct ? [0.5, 1, 1.5, 2, 2.5, 5] : [1, 2, 5, 10, 12, 30]).map((preset) => (
               <button
                 key={preset}
@@ -84,12 +86,13 @@ export const QuantityPickerModal: React.FC<QuantityPickerModalProps> = ({
             <button
               type="button"
               onClick={() => handleQuickAdd(isWeightProduct ? -0.5 : -1)}
+              aria-label={copy('Decrease quantity', 'مقدار کم کریں')}
               className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center font-bold text-slate-700 hover:bg-slate-100 transition"
             >
               <Minus className="w-4 h-4" />
             </button>
 
-            <div className="text-center">
+            <div dir="ltr" className="text-center">
               <span className="text-2xl font-black text-slate-900 font-mono tracking-tight">
                 {qtyStr}
               </span>
@@ -101,6 +104,7 @@ export const QuantityPickerModal: React.FC<QuantityPickerModalProps> = ({
             <button
               type="button"
               onClick={() => handleQuickAdd(isWeightProduct ? 0.5 : 1)}
+              aria-label={copy('Increase quantity', 'مقدار بڑھائیں')}
               className="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center font-bold hover:bg-teal-700 transition"
             >
               <Plus className="w-4 h-4" />
@@ -108,7 +112,7 @@ export const QuantityPickerModal: React.FC<QuantityPickerModalProps> = ({
           </div>
 
           {/* NumPad with Decimal */}
-          <div className="grid grid-cols-3 gap-1.5 pt-1">
+          <div dir="ltr" className="grid grid-cols-3 gap-1.5 pt-1">
             {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
               <button
                 key={digit}
@@ -138,7 +142,7 @@ export const QuantityPickerModal: React.FC<QuantityPickerModalProps> = ({
               onClick={() => setQtyStr((prev) => (prev.length > 1 ? prev.slice(0, -1) : '1'))}
               className="py-2.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 transition"
             >
-              DEL
+              {label('DEL', 'حذف کریں')}
             </button>
           </div>
 
@@ -148,7 +152,7 @@ export const QuantityPickerModal: React.FC<QuantityPickerModalProps> = ({
               onClick={onClose}
               className="flex-1 py-2 border rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100"
             >
-              Cancel
+              {label('Cancel', 'منسوخ کریں')}
             </button>
             <button
               type="button"
@@ -156,7 +160,7 @@ export const QuantityPickerModal: React.FC<QuantityPickerModalProps> = ({
               className="flex-1 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 shadow-sm"
             >
               <Check className="w-4 h-4" />
-              Add to Cart
+              {label('Add to Cart', 'کارٹ میں شامل کریں')}
             </button>
           </div>
         </div>

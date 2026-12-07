@@ -18,6 +18,8 @@ import { createLedgerService } from '../services/ledgerService';
 import { createCashService } from '../services/cashService';
 import { createReportService } from '../services/reportService';
 import { createNotificationService } from '../services/notificationService';
+import { createAttendanceService } from '../services/attendanceService';
+import { createPayrollService } from '../services/payrollService';
 import { createFileService } from '../services/fileService';
 import { searchVerifiedProductImages } from '../services/productImageMatcher';
 import path from 'path';
@@ -68,7 +70,8 @@ export function registerIpcHandlers() {
   const ledgerSvc    = createLedgerService(db);
   const cashSvc      = createCashService(db);
   const reportSvc    = createReportService(db);
-  const notifSvc     = createNotificationService(db);
+  const notifSvc    = createNotificationService(db);
+  const attendanceSvc = createAttendanceService(db);
   const fileSvc      = createFileService(db);
   const deviceMgr    = createDeviceManager(db);
   const syncEngine   = createSyncEngine(db);
@@ -356,6 +359,7 @@ export function registerIpcHandlers() {
   handle(IPC_CHANNELS.INVOICES_CREATE, (_ev, rawPayload: unknown) => {
     const payload = CreateInvoicePayloadSchema.parse(rawPayload);
     return invoiceSvc.complete({
+      requestId: payload.requestId,
       invoice: payload.invoice as any,
       payment: payload.payment,
     });
@@ -999,33 +1003,16 @@ export function registerIpcHandlers() {
     return true;
   });
 
-  handle(IPC_CHANNELS.ATTENDANCE_RECORD, (_ev, staffId: number, status: string, notes?: string, clockIn?: string, clockOut?: string) => {
-    const today = new Date().toISOString().split('T')[0];
-    const now = new Date().toISOString();
-    const info = db.prepare(`
-      INSERT INTO attendance (staff_id, date, status, notes, check_in, check_out)
-      VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT(staff_id, date) DO UPDATE SET
-        status = excluded.status,
-        notes = COALESCE(excluded.notes, attendance.notes),
-        check_in = COALESCE(excluded.check_in, attendance.check_in),
-        check_out = COALESCE(excluded.check_out, attendance.check_out)
-    `).run(
-      staffId,
-      today,
-      status,
-      notes ?? null,
-      clockIn ?? (status === 'present' ? now : null),
-      clockOut ?? null
-    );
-    return { id: Number(info.lastInsertRowid) };
+  handle(IPC_CHANNELS.ATTENDANCE_RECORD, (_ev, staffId: number, status: string, notes?: string, clockIn?: string, clockOut?: string, specificDate?: string) => {
+    return attendanceSvc.record(staffId, status, notes, clockIn, clockOut, specificDate);
   });
 
   handle(IPC_CHANNELS.ATTENDANCE_GET, (_ev, staffId?: number, month?: string) => {
     const targetMonth = month || new Date().toISOString().substring(0, 7);
     if (staffId) {
       return db.prepare(`
-        SELECT a.*, s.full_name as staff_name, s.designation
+        SELECT a.*, a.staff_id AS staffId, a.check_in AS clockIn, a.check_out AS clockOut,
+               s.full_name as staff_name, s.designation
         FROM attendance a
         JOIN staff_profiles s ON a.staff_id = s.id
         WHERE a.staff_id = ? AND strftime('%Y-%m', a.date) = ?
@@ -1033,7 +1020,8 @@ export function registerIpcHandlers() {
       `).all(staffId, targetMonth);
     }
     return db.prepare(`
-      SELECT a.*, s.full_name as staff_name, s.designation
+      SELECT a.*, a.staff_id AS staffId, a.check_in AS clockIn, a.check_out AS clockOut,
+             s.full_name as staff_name, s.designation
       FROM attendance a
       JOIN staff_profiles s ON a.staff_id = s.id
       WHERE strftime('%Y-%m', a.date) = ?
@@ -1059,120 +1047,11 @@ export function registerIpcHandlers() {
   });
 
   handle(IPC_CHANNELS.STAFF_GET_PAYROLL, (_ev, month?: string) => {
-    const targetMonth = month || new Date().toISOString().substring(0, 7);
-    const staffMembers = db.prepare(`
-      SELECT * FROM staff_profiles WHERE deleted_at IS NULL AND is_active = 1 ORDER BY full_name ASC
-    `).all() as any[];
-
-    return staffMembers.map((staff) => {
-      const baseSalaryMinor = staff.salary_minor || 0;
-      const advances = db.prepare(`
-        SELECT COALESCE(SUM(amount_minor), 0) as total_advances
-        FROM salary_advances
-        WHERE staff_id = ? AND strftime('%Y-%m', created_at) = ? AND deducted = 0
-      `).get(staff.id, targetMonth) as any;
-      const advancesMinor = advances?.total_advances || 0;
-
-      const commissionPercent = staff.commission_percent || 0;
-      let commissionMinor = 0;
-      let totalSalesMinor = 0;
-      let salesCount = 0;
-
-      if (commissionPercent > 0) {
-        const salesRow = db.prepare(`
-          SELECT COUNT(*) as count, COALESCE(SUM(total_minor), 0) as total_sales
-          FROM invoices
-          WHERE strftime('%Y-%m', created_at) = ?
-            AND status != 'void'
-            AND (cashier_id = ? OR cashier_id = ?)
-        `).get(targetMonth, staff.id, staff.user_id || -1) as any;
-        totalSalesMinor = salesRow?.total_sales || 0;
-        salesCount = salesRow?.count || 0;
-        commissionMinor = Math.round((totalSalesMinor * commissionPercent) / 100);
-      }
-
-      const payrollRecord = db.prepare(`
-        SELECT * FROM payroll WHERE staff_id = ? AND month_year = ?
-      `).get(staff.id, targetMonth) as any;
-
-      const netPayableMinor = Math.max(0, baseSalaryMinor + commissionMinor - advancesMinor);
-
-      return {
-        staffId: staff.id,
-        staffName: staff.full_name,
-        designation: staff.designation,
-        phone: staff.phone,
-        monthYear: targetMonth,
-        baseSalaryMinor,
-        commissionPercent,
-        totalSalesMinor,
-        salesCount,
-        commissionMinor,
-        advanceDeductionMinor: advancesMinor,
-        netPayableMinor,
-        isPaid: !!payrollRecord && payrollRecord.status === 'paid',
-        paidAt: payrollRecord?.paid_at || null,
-        paymentMethod: payrollRecord?.payment_method || 'cash',
-        payrollId: payrollRecord?.id || null,
-      };
-    });
+    return createPayrollService(db).getPayroll(month);
   });
 
   handle(IPC_CHANNELS.STAFF_PROCESS_PAYROLL, (_ev, staffId: number, monthYear: string, paymentMethod: string = 'cash', notes?: string) => {
-    const staff = db.prepare('SELECT * FROM staff_profiles WHERE id = ?').get(staffId) as any;
-    if (!staff) throw new Error('Staff member not found');
-
-    const baseSalaryMinor = staff.salary_minor || 0;
-    const advances = db.prepare(`
-      SELECT COALESCE(SUM(amount_minor), 0) as total_advances
-      FROM salary_advances
-      WHERE staff_id = ? AND strftime('%Y-%m', created_at) = ? AND deducted = 0
-    `).get(staffId, monthYear) as any;
-    const advancesMinor = advances?.total_advances || 0;
-
-    let commissionMinor = 0;
-    if (staff.commission_percent > 0) {
-      const salesRow = db.prepare(`
-        SELECT COALESCE(SUM(total_minor), 0) as total_sales
-        FROM invoices
-        WHERE strftime('%Y-%m', created_at) = ?
-          AND status != 'void'
-          AND (cashier_id = ? OR cashier_id = ?)
-      `).get(monthYear, staffId, staff.user_id || -1) as any;
-      commissionMinor = Math.round(((salesRow?.total_sales || 0) * staff.commission_percent) / 100);
-    }
-
-    const netPayableMinor = Math.max(0, baseSalaryMinor + commissionMinor - advancesMinor);
-
-    db.prepare(`
-      UPDATE salary_advances
-      SET deducted = 1
-      WHERE staff_id = ? AND strftime('%Y-%m', created_at) = ?
-    `).run(staffId, monthYear);
-
-    const now = new Date().toISOString();
-    const info = db.prepare(`
-      INSERT INTO payroll (
-        staff_id, month_year, base_salary_minor, commission_minor,
-        advance_deduction_minor, net_payable_minor, paid_at, payment_method, status, notes
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paid', ?)
-      ON CONFLICT(staff_id, month_year) DO UPDATE SET
-        net_payable_minor = excluded.net_payable_minor,
-        paid_at = excluded.paid_at,
-        payment_method = excluded.payment_method,
-        status = 'paid',
-        notes = excluded.notes
-    `).run(staffId, monthYear, baseSalaryMinor, commissionMinor, advancesMinor, netPayableMinor, now, paymentMethod, notes ?? null);
-
-    cashSvc.recordCashOut(netPayableMinor, 'Salary Payment', `Salary payout for ${staff.full_name} (${monthYear}) via ${paymentMethod}`);
-
-    db.prepare(`
-      INSERT INTO audit_log (action, entity, entity_id, details_after)
-      VALUES ('PAYROLL_PAID', 'payroll', ?, ?)
-    `).run(String(staffId), JSON.stringify({ staffName: staff.full_name, monthYear, netPayableMinor, paymentMethod }));
-
-    return { id: Number(info.lastInsertRowid), netPayableMinor };
+    return createPayrollService(db).disburse(staffId, monthYear, paymentMethod, notes);
   });
 
   handle(IPC_CHANNELS.STAFF_GET_PERFORMANCE, (_ev, range: 'today' | 'week' | 'month' | 'all' = 'month') => {

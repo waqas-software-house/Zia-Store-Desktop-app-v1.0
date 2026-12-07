@@ -97,6 +97,7 @@ export const PaymentDetailsSchema = z.object({
 });
 
 export const CreateInvoicePayloadSchema = z.object({
+  requestId: z.string().regex(/^[a-zA-Z0-9:_-]{8,128}$/).optional(),
   invoice: z.object({
     invoiceNo: z.number().int().optional(),
     series: z.string().default('INV'),

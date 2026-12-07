@@ -1,6 +1,7 @@
 // electron/services/invoiceService.ts
 // invoiceService.complete() — one atomic transaction for:
 //   stock decrement, invoice + items insert, payment record, ledger update, cash book, audit log
+import { createHash } from 'node:crypto';
 import type { SqlDatabase } from '../db/database';
 import { InvoiceRepository } from '../db/repositories/invoiceRepository';
 import { CustomerRepository } from '../db/repositories/customerRepository';
@@ -10,6 +11,8 @@ import { calculateInvoiceTotals } from '../../shared/money';
 import type { Invoice, PaymentDetails } from '../../shared/types';
 
 export interface CompleteInvoicePayload {
+  /** Reuse on retry after timeout; never reuse for a different checkout. */
+  requestId?: string;
   invoice: Omit<Invoice, 'id' | 'invoiceNo' | 'createdAt'>;
   payment?: PaymentDetails;
   allowNegativeStock?: boolean;
@@ -27,9 +30,23 @@ export function createInvoiceService(db: SqlDatabase) {
   const stock = createStockService(db);
 
   function complete(payload: CompleteInvoicePayload): CompleteInvoiceResult {
-    const { invoice, payment, allowNegativeStock = false } = payload;
+    const { invoice, payment, allowNegativeStock = false, requestId } = payload;
+    if (requestId !== undefined && !/^[a-zA-Z0-9:_-]{8,128}$/.test(requestId)) {
+      throw new Error('Invalid checkout request ID');
+    }
+    const payloadHash = requestId
+      ? createHash('sha256').update(JSON.stringify({ invoice, payment, allowNegativeStock })).digest('hex')
+      : null;
 
     const txn = db.transaction((): CompleteInvoiceResult => {
+      if (requestId) {
+        const previous = db.prepare('SELECT payload_hash, invoice_id, invoice_no FROM invoice_requests WHERE request_id = ?')
+          .get(requestId) as { payload_hash: string; invoice_id: number; invoice_no: number } | undefined;
+        if (previous) {
+          if (previous.payload_hash !== payloadHash) throw new Error('Checkout request ID reused with different payload');
+          return { invoiceId: previous.invoice_id, invoiceNo: previous.invoice_no };
+        }
+      }
       // 1. Validate & recalculate totals from shared module (never trust renderer totals blindly)
       const totals = calculateInvoiceTotals({
         items: invoice.items,
@@ -167,6 +184,10 @@ export function createInvoiceService(db: SqlDatabase) {
         JSON.stringify({ invoiceNo, grandTotal: totals.grandTotalMinor, paidMinor, balanceMinor })
       );
 
+      if (requestId) {
+        db.prepare('INSERT INTO invoice_requests (request_id, payload_hash, invoice_id, invoice_no) VALUES (?, ?, ?, ?)')
+          .run(requestId, payloadHash, invoiceId, invoiceNo);
+      }
       return { invoiceId, invoiceNo };
     });
 

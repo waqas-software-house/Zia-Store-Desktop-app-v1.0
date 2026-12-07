@@ -13,6 +13,7 @@ import { formatMoney, toMinor, toMajor } from '../../../../shared/money';
 import { useToast } from '../../../shared/ui/Toast';
 import { soundPack } from '../../../shared/lib/soundPack';
 import { appApi } from '../../../shared/api';
+import { useStockLocale } from '../stockLocale';
 
 interface BulkPriceModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export const BulkPriceModal: React.FC<BulkPriceModalProps> = ({
   onSuccess,
 }) => {
   const { showToast } = useToast();
+  const { dir, copy, label, isolate } = useStockLocale();
 
   const [adjustmentType, setAdjustmentType] = useState<'percent' | 'fixed'>('percent');
   const [direction, setDirection] = useState<'increase' | 'decrease'>('increase');
@@ -68,7 +70,7 @@ export const BulkPriceModal: React.FC<BulkPriceModalProps> = ({
 
   const handleApply = async () => {
     if (numVal <= 0) {
-      showToast('Enter a valid adjustment value', 'error');
+      showToast(copy("Enter a valid adjustment value", "تبدیلی کے لیے درست مقدار درج کریں"), 'error');
       return;
     }
 
@@ -93,33 +95,34 @@ export const BulkPriceModal: React.FC<BulkPriceModalProps> = ({
       }
 
       soundPack.playPaymentSuccess();
-      showToast(`Updated prices for ${targetProducts.length} products!`, 'success');
+      showToast(copy(`Updated prices for ${targetProducts.length} products!`, `${isolate(targetProducts.length)} مصنوعات کی قیمتیں تبدیل ہو گئیں`), 'success');
       onSuccess();
       onClose();
     } catch (err: any) {
       soundPack.playError();
-      showToast(err.message || 'Error updating prices', 'error');
+      showToast(err.message || copy("Error updating prices", "قیمتیں تبدیل نہیں ہو سکیں"), 'error');
     } finally {
       setIsApplying(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
+    <div dir={dir} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
       <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-300 flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="bg-[#1D4ED8] px-6 py-4 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-5 h-5 text-blue-200" />
             <div>
-              <h3 className="text-base font-extrabold">Bulk Price Adjustment</h3>
+              <h3 className="text-base font-extrabold">{label("Bulk Price Adjustment", "قیمتیں یکجا تبدیل کریں")}</h3>
               <p className="text-xs text-blue-100">
-                Adjust retail sale prices across selected products by percentage or fixed PKR
+                {label("Adjust retail sale prices across selected products by percentage or fixed PKR", "منتخب مصنوعات کی خوردہ قیمتیں فی صد یا مقررہ رقم کے حساب سے تبدیل کریں")}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label={copy("Close", "بند کریں")}
             className="p-1 hover:bg-white/20 rounded-full transition text-blue-100 hover:text-white"
           >
             <X className="w-5 h-5" />
@@ -130,7 +133,7 @@ export const BulkPriceModal: React.FC<BulkPriceModalProps> = ({
           {/* Controls */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Action Type</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">{label("Action Type", "کارروائی")}</label>
               <div className="flex rounded-xl border border-slate-200 p-1 bg-slate-50 text-xs font-bold">
                 <button
                   type="button"
@@ -141,7 +144,7 @@ export const BulkPriceModal: React.FC<BulkPriceModalProps> = ({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  + Increase
+                  {label("+ Increase", "+ بڑھائیں")}
                 </button>
                 <button
                   type="button"
@@ -152,13 +155,13 @@ export const BulkPriceModal: React.FC<BulkPriceModalProps> = ({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  - Decrease
+                  {label("- Decrease", "− گھٹائیں")}
                 </button>
               </div>
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Adjustment Mode</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">{label("Adjustment Mode", "تبدیلی کی قسم")}</label>
               <div className="flex rounded-xl border border-slate-200 p-1 bg-slate-50 text-xs font-bold">
                 <button
                   type="button"
@@ -169,7 +172,7 @@ export const BulkPriceModal: React.FC<BulkPriceModalProps> = ({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Percentage (%)
+                  {label("Percentage (%)", "فی صد (%)")}
                 </button>
                 <button
                   type="button"
@@ -180,7 +183,7 @@ export const BulkPriceModal: React.FC<BulkPriceModalProps> = ({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Fixed (PKR)
+                  {label("Fixed (PKR)", "مقررہ رقم (PKR)")}
                 </button>
               </div>
             </div>
@@ -188,9 +191,9 @@ export const BulkPriceModal: React.FC<BulkPriceModalProps> = ({
 
           <div>
             <label className="text-xs font-bold text-slate-700 block mb-1">
-              Value ({adjustmentType === 'percent' ? '%' : 'PKR'})
+              {label("Value (", "مقدار (")}{adjustmentType === 'percent' ? '%' : 'PKR'})
             </label>
-            <input
+            <input dir="ltr"
               type="number"
               step="any"
               value={valueStr}
@@ -202,7 +205,7 @@ export const BulkPriceModal: React.FC<BulkPriceModalProps> = ({
           {/* Sample Preview */}
           <div className="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2">
             <span className="text-[11px] font-bold text-slate-600 uppercase block">
-              Sample Price Impact (First 5 Items)
+              {label("Sample Price Impact (First 5 Items)", "نئی قیمتوں کی مثالیں (پہلی پانچ مصنوعات)")}
             </span>
             <div className="divide-y divide-slate-200 text-xs">
               {previewProducts.map((p, idx) => (
@@ -227,7 +230,7 @@ export const BulkPriceModal: React.FC<BulkPriceModalProps> = ({
             onClick={onClose}
             className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
           >
-            Cancel
+            {label("Cancel", "منسوخ کریں")}
           </button>
           <button
             type="button"
@@ -236,7 +239,7 @@ export const BulkPriceModal: React.FC<BulkPriceModalProps> = ({
             className="px-6 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition"
           >
             <Check className="w-4 h-4" />
-            {isApplying ? 'Applying...' : `Update ${targetProducts.length} Items`}
+            {isApplying ? copy("Applying...", "تبدیل ہو رہی ہیں…") : copy(`Update ${targetProducts.length} Items`, `${isolate(targetProducts.length)} مصنوعات کی قیمتیں بدلیں`)}
           </button>
         </div>
       </div>

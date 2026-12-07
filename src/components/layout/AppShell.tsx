@@ -61,7 +61,7 @@ interface AppShellProps {
    ═══════════════════════════════════════════════════════════════════════════ */
 interface SpotlightAction {
   label: string;
-  labelUr?: string;
+  labelUr: string;
   icon: React.ReactNode;
   action: () => void;
 }
@@ -88,7 +88,7 @@ const Spotlight: React.FC<{
     ? actions.filter(
         (a) =>
           a.label.toLowerCase().includes(query.toLowerCase()) ||
-          a.labelUr?.includes(query)
+          a.labelUr.includes(query)
       )
     : actions;
 
@@ -124,7 +124,7 @@ const Spotlight: React.FC<{
               setFocused(0);
             }}
           />
-          <kbd>Esc</kbd>
+          <kbd dir="ltr">Esc</kbd>
         </div>
         <div className="py-2 max-h-80 overflow-y-auto">
           {filtered.length === 0 ? (
@@ -141,15 +141,15 @@ const Spotlight: React.FC<{
                 }}
               >
                 {a.icon}
-                <span>{language === 'ur' && a.labelUr ? a.labelUr : a.label}</span>
+                <span>{language === 'ur' ? a.labelUr : a.label}</span>
               </div>
             ))
           )}
         </div>
         <div className="px-4 py-2 border-t border-[--color-border] flex gap-4 text-xs text-[--color-text-faint]">
-          <span><kbd>↑↓</kbd> Navigate</span>
-          <span><kbd>↵</kbd> Select</span>
-          <span><kbd>Esc</kbd> Close</span>
+          <span><kbd dir="ltr">↑↓</kbd> {language === 'ur' ? 'اوپر نیچے جائیں' : 'Navigate'}</span>
+          <span><kbd dir="ltr">↵</kbd> {language === 'ur' ? 'منتخب کریں' : 'Select'}</span>
+          <span><kbd dir="ltr">Esc</kbd> {t('close')}</span>
         </div>
       </div>
     </div>
@@ -171,7 +171,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   onMarkNotifRead,
   onMarkAllRead,
 }) => {
-  const { language } = useI18n();
+  const { language, t } = useI18n();
+  const ur = language === 'ur';
   const { theme, setTheme, setLanguage, lock } = useUiStore();
   const [railExpanded, setRailExpanded] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -311,16 +312,27 @@ export const AppShell: React.FC<AppShellProps> = ({
       action: () => setTheme(theme === 'light' ? 'dark' : 'light'),
     },
     {
-      label: `Language: ${language === 'en' ? 'اردو' : 'English'}`,
+      label: `Language: ${ur ? 'English' : 'اردو'}`,
+      labelUr: 'انگریزی میں تبدیل کریں',
       icon: <Globe className="w-4 h-4" />,
       action: () => setLanguage(language === 'en' ? 'ur' : 'en'),
     },
   ];
 
+  const sidebarLabel = railExpanded
+    ? (ur ? 'سائیڈ بار سمیٹیں' : 'Collapse sidebar')
+    : (ur ? 'سائیڈ بار کھولیں' : 'Expand sidebar');
+  const connectivityLabel = onlineState ? (ur ? 'آن لائن' : 'Online') : (ur ? 'آف لائن' : 'Offline');
+  const themeNameUr = { light: 'روشن', dark: 'تاریک', cinematic: 'سینماٹک', 'ultra-cinematic': 'الٹرا سینماٹک' }[theme];
+  const themeLabel = ur
+    ? `موجودہ تھیم: ${themeNameUr}۔ تھیم بدلیں۔`
+    : `Current theme ${theme}. Click to cycle theme.`;
   const isCinematic = theme === 'cinematic' || theme === 'ultra-cinematic';
 
   return (
     <div
+      dir={ur ? 'rtl' : 'ltr'}
+      lang={language}
       className={clsx(
         'relative flex h-screen w-screen flex-col overflow-hidden select-none font-sans',
         isCinematic ? 'bg-transparent' : 'bg-[#EEF2FA] dark:bg-slate-950'
@@ -357,14 +369,14 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={() => setRailExpanded((v) => !v)}
               className="w-9 h-9 rounded-lg flex items-center justify-center text-[#1E3A8A] dark:text-slate-200 hover:bg-[#E2E8F7] dark:hover:bg-slate-800 transition cursor-pointer"
-              title={railExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
-              aria-label={railExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+              title={sidebarLabel}
+              aria-label={sidebarLabel}
             >
               <Menu className="w-6 h-6" strokeWidth={2.4} />
             </button>
           </div>
 
-          <nav aria-label="Main modules" className="flex items-center gap-1 px-2 overflow-x-auto scrollbar-none">
+          <nav aria-label={ur ? 'مرکزی حصے' : 'Main modules'} className="flex items-center gap-1 px-2 overflow-x-auto scrollbar-none">
             {topNavItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeNav === item.id;
@@ -402,11 +414,11 @@ export const AppShell: React.FC<AppShellProps> = ({
                 ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                 : 'bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300 border-amber-300 dark:border-amber-700'
             )}
-            title="Sync status & logs"
+            title={ur ? 'سنک کی حالت اور لاگ' : 'Sync status & logs'}
           >
             {onlineState ? <Cloud className="w-3.5 h-3.5" /> : <CloudOff className="w-3.5 h-3.5" />}
             <span className="hidden lg:inline">
-              {onlineState ? 'Online' : 'Offline'}
+              {connectivityLabel}
               {syncStatus.pendingOutboxCount > 0 ? ` (${syncStatus.pendingOutboxCount})` : ''}
             </span>
           </button>
@@ -431,8 +443,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               )
             }
             className="w-8 h-8 rounded-md flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-[#E2E8F7] dark:hover:bg-white/10 transition cursor-pointer"
-            title={`Theme: ${theme} (Click to switch Ultra Cinematic / Cinematic / Dark / Light)`}
-            aria-label={`Current theme ${theme}. Click to cycle theme.`}
+            title={themeLabel}
+            aria-label={themeLabel}
           >
             {theme === 'ultra-cinematic' ? (
               <Sparkles className="w-4 h-4 text-amber-400" />
@@ -449,24 +461,26 @@ export const AppShell: React.FC<AppShellProps> = ({
             type="button"
             onClick={() => setLanguage(language === 'en' ? 'ur' : 'en')}
             className="h-7 px-2 rounded-md bg-white dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-slate-50 transition cursor-pointer"
-            title="Toggle Language (EN / اردو)"
+            title={ur ? 'انگریزی میں تبدیل کریں' : 'Switch to Urdu'}
+            aria-label={ur ? 'انگریزی میں تبدیل کریں' : 'Switch to Urdu'}
           >
-            {language === 'en' ? 'اردو' : 'EN'}
+            {ur ? <bdi lang="en">EN</bdi> : <bdi lang="ur">اردو</bdi>}
           </button>
 
           <div
             className="w-7 h-7 rounded-full bg-[#1D6CE0] text-white font-bold flex items-center justify-center text-xs"
-            title={currentUser?.name || 'Zia Admin'}
+            title={currentUser?.name || (ur ? 'ضیاء ایڈمن' : 'Zia Admin')}
           >
-            {(currentUser?.name || 'Z').charAt(0).toUpperCase()}
+            {(currentUser?.name || (ur ? 'ض' : 'Z')).charAt(0).toUpperCase()}
           </div>
         </div>
       </header>
 
       {/* ═══ BODY: LEFT CIRCULAR ICON RAIL + MAIN SCREEN ═══════════════════ */}
-      <div className="flex flex-1 overflow-hidden relative z-10 min-h-0">
+      {/* Note: no z-index here so fixed modals inside <main> are never trapped below <header> or DesktopMenuBar */}
+      <div className="flex flex-1 overflow-hidden relative min-h-0">
         <aside
-          aria-label="Quick navigation"
+          aria-label={ur ? 'فوری نیویگیشن' : 'Quick navigation'}
           className={clsx(
             'bg-white/80 dark:bg-slate-950/70 backdrop-blur-xl border-e border-slate-200/80 dark:border-white/15 flex flex-col py-3 transition-all duration-200 shrink-0 z-20 select-none overflow-y-auto scrollbar-none shadow-[4px_0_24px_-8px_rgba(0,0,0,0.35)]',
             railExpanded ? 'w-52 px-2.5' : 'w-16 items-center'
@@ -493,10 +507,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                     'group relative flex items-center transition-all duration-200 cursor-pointer',
                     railExpanded
                       ? clsx(
-                          'w-full gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-left border',
+                          'w-full gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-start border',
                           isActive
                             ? 'bg-gradient-to-r from-emerald-500/20 via-blue-500/15 to-transparent text-slate-900 dark:text-white border-emerald-400/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_4px_14px_-4px_rgba(16,185,129,0.4)]'
-                            : 'border-transparent text-slate-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-white/10 hover:translate-x-0.5'
+                            : 'border-transparent text-slate-700 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-white/10 ltr:hover:translate-x-0.5 rtl:hover:-translate-x-0.5'
                         )
                       : clsx(
                           'justify-center w-11 h-11 rounded-2xl',
@@ -521,7 +535,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   )}
                   {!railExpanded && (
                     <span className={clsx(
-                      'absolute left-full ms-3 hidden group-hover:flex items-center px-3 py-1.5 bg-slate-950/95 backdrop-blur-md text-white text-xs font-bold rounded-lg border border-white/15 shadow-2xl whitespace-nowrap z-50 pointer-events-none',
+                      'absolute start-full ms-3 hidden group-hover:flex items-center px-3 py-1.5 bg-slate-950/95 backdrop-blur-md text-white text-xs font-bold rounded-lg border border-white/15 shadow-2xl whitespace-nowrap z-50 pointer-events-none',
                       language === 'ur' && 'font-urdu text-[15px]'
                     )}>
                       {label}
@@ -558,13 +572,13 @@ export const AppShell: React.FC<AppShellProps> = ({
             <div className="bg-slate-900 px-5 py-3.5 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Cloud className="w-5 h-5 text-blue-400" />
-                <h3 className="text-base font-bold">Sync Engine &amp; Outbox Status</h3>
+                <h3 className="text-base font-bold">{ur ? 'سنک اور زیر التوا ریکارڈز کی حالت' : 'Sync Engine & Outbox Status'}</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsSyncModalOpen(false)}
                 className="p-1 hover:bg-white/20 rounded-full transition cursor-pointer"
-                aria-label="Close sync modal"
+                aria-label={ur ? 'سنک کی ونڈو بند کریں' : 'Close sync modal'}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -573,29 +587,29 @@ export const AppShell: React.FC<AppShellProps> = ({
             <div className="p-5 space-y-4">
               <div className="grid grid-cols-3 gap-3">
                 <div className="p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Connectivity</span>
+                  <span className="text-xs font-bold text-slate-500 uppercase">{ur ? 'رابطے کی حالت' : 'Connectivity'}</span>
                   <div className="text-sm font-bold text-slate-900 dark:text-white mt-1 flex items-center gap-1.5">
                     <span className={`w-2.5 h-2.5 rounded-full ${onlineState ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                    {onlineState ? 'Online' : 'Offline'}
+                    {connectivityLabel}
                   </div>
                 </div>
                 <div className="p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Pending</span>
+                  <span className="text-xs font-bold text-slate-500 uppercase">{ur ? 'زیر التوا' : 'Pending'}</span>
                   <div className="text-sm font-bold text-amber-700 dark:text-amber-400 mt-1 font-mono">
-                    {syncStatus.pendingOutboxCount} queued
+                    {ur ? `${syncStatus.pendingOutboxCount} قطار میں` : `${syncStatus.pendingOutboxCount} queued`}
                   </div>
                 </div>
                 <div className="p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
-                  <span className="text-xs font-bold text-slate-500 uppercase">Provider</span>
+                  <span className="text-xs font-bold text-slate-500 uppercase">{ur ? 'فراہم کنندہ' : 'Provider'}</span>
                   <div className="text-sm font-bold text-blue-700 dark:text-blue-400 mt-1 uppercase font-mono">
-                    {syncStatus.provider || 'local'}
+                    {!syncStatus.provider || syncStatus.provider === 'local' ? (ur ? 'مقامی' : 'local') : <bdi>{syncStatus.provider}</bdi>}
                   </div>
                 </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Recent Sync Events</h4>
+                  <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">{ur ? 'سنک کی حالیہ سرگرمیاں' : 'Recent Sync Events'}</h4>
                   <button
                     type="button"
                     onClick={triggerManualSync}
@@ -603,23 +617,27 @@ export const AppShell: React.FC<AppShellProps> = ({
                     className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                    <span>Sync Now</span>
+                    <span>{ur ? 'ابھی سنک کریں' : 'Sync Now'}</span>
                   </button>
                 </div>
 
                 <div className="bg-slate-900 text-slate-200 rounded-lg p-3 font-mono text-xs max-h-52 overflow-y-auto space-y-1.5">
                   {syncLogs.length === 0 ? (
-                    <div className="text-slate-400 text-center py-4">Local store is synchronized.</div>
+                    <div className="text-slate-400 text-center py-4">{ur ? 'مقامی اسٹور کا ڈیٹا ہم وقت ہے۔' : 'Local store is synchronized.'}</div>
                   ) : (
                     syncLogs.map((log: any) => (
                       <div key={log.id} className="flex items-center justify-between border-b border-slate-800 pb-1">
                         <div>
                           <span className={`font-bold ${log.status === 'success' ? 'text-emerald-400' : 'text-red-400'}`}>
-                            [{log.sync_type.toUpperCase()}]
+                            <bdi dir="ltr">[{log.sync_type.toUpperCase()}]</bdi>
                           </span>{' '}
-                          <span>{log.status === 'success' ? `Synced ${log.items_count} records` : log.message}</span>
+                          <span title={log.status === 'success' ? undefined : log.message}>
+                            {log.status === 'success'
+                              ? (ur ? `${log.items_count} ریکارڈز ہم وقت ہو گئے` : `Synced ${log.items_count} records`)
+                              : (ur ? 'سنک مکمل نہیں ہوا' : log.message)}
+                          </span>
                         </div>
-                        <span className="text-slate-400">
+                        <span dir="ltr" className="text-slate-400">
                           {log.completed_at ? new Date(log.completed_at).toLocaleTimeString() : '—'}
                         </span>
                       </div>
@@ -634,7 +652,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   onClick={() => setIsSyncModalOpen(false)}
                   className="px-4 py-2 bg-slate-900 text-white rounded-lg text-xs font-bold hover:bg-slate-800 transition cursor-pointer"
                 >
-                  Close
+                  {t('close')}
                 </button>
               </div>
             </div>

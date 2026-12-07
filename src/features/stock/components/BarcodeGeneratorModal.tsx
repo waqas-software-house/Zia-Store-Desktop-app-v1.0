@@ -17,6 +17,7 @@ import { toMajor } from '../../../../shared/money';
 import { generateInternalEan13, calculateEan13Checksum } from '../services/stockCalculations';
 import { useToast } from '../../../shared/ui/Toast';
 import { soundPack } from '../../../shared/lib/soundPack';
+import { useStockLocale } from '../stockLocale';
 
 interface BarcodeGeneratorModalProps {
   isOpen: boolean;
@@ -33,6 +34,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
   product,
 }) => {
   const { showToast } = useToast();
+  const { dir, copy, label, isolate } = useStockLocale();
 
   const [barcodeValue, setBarcodeValue] = useState(product?.barcode || '0401');
   const [format, setFormat] = useState<BarcodeFormat>('EAN13');
@@ -53,31 +55,32 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
     setBarcodeValue(ean);
     setFormat('EAN13');
     soundPack.playScanSuccess();
-    showToast(`Generated valid internal EAN-13: ${ean}`, 'success');
+    showToast(copy(`Generated valid internal EAN-13: ${ean}`, `درست ${isolate('EAN-13')} بارکوڈ بن گیا: ${isolate(ean)}`), 'success');
   };
 
   const handlePrint = () => {
     soundPack.playPaymentSuccess();
-    showToast(`Printing ${copies} barcode labels...`, 'success');
+    showToast(copy(`Printing ${copies} barcode labels...`, `${isolate(copies)} بارکوڈ لیبل چھاپے جا رہے ہیں…`), 'success');
     window.print();
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
+    <div dir={dir} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
       <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-300 flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="bg-[#312E81] px-6 py-4 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <Barcode className="w-5 h-5 text-indigo-300" />
             <div>
-              <h3 className="text-base font-extrabold">Barcode Generator & Label Designer</h3>
+              <h3 className="text-base font-extrabold">{label("Barcode Generator & Label Designer", "بارکوڈ اور لیبل بنائیں")}</h3>
               <p className="text-xs text-indigo-200">
-                Generate standard barcodes and design thermal rolls or A4 sticker sheets
+                {label("Generate standard barcodes and design thermal rolls or A4 sticker sheets", "تھرمل رول یا اسٹیکر شیٹ کے لیے معیاری بارکوڈ اور لیبل تیار کریں")}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
+            aria-label={copy("Close", "بند کریں")}
             className="p-1 hover:bg-white/20 rounded-full transition text-indigo-200 hover:text-white"
           >
             <X className="w-5 h-5" />
@@ -89,9 +92,9 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
           <div className="col-span-7 space-y-3">
             {/* Barcode code & Generate action */}
             <div>
-              <label className="text-xs font-bold text-slate-700 block mb-1">Barcode Value / Data</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">{label("Barcode Value / Data", "بارکوڈ نمبر یا ڈیٹا")}</label>
               <div className="flex gap-2">
-                <input
+                <input dir="ltr"
                   type="text"
                   value={barcodeValue}
                   onChange={(e) => setBarcodeValue(e.target.value)}
@@ -101,10 +104,10 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                   type="button"
                   onClick={handleGenerateEan}
                   className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold flex items-center gap-1 transition"
-                  title="Auto generate valid EAN-13"
+                  title={copy("Auto generate valid EAN-13", "درست EAN-13 بارکوڈ بنائیں")}
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  Auto EAN-13
+                  {label("Auto EAN-13", "خودکار EAN-13")}
                 </button>
               </div>
             </div>
@@ -112,31 +115,31 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             {/* Symbology & Preset Selection */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Symbology</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1">{label("Symbology", "بارکوڈ کی قسم")}</label>
                 <select
                   value={format}
                   onChange={(e) => setFormat(e.target.value as any)}
                   className="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold bg-white"
                 >
-                  <option value="EAN13">EAN-13 (Standard Retail)</option>
-                  <option value="CODE128">Code 128 (Alphanumeric)</option>
-                  <option value="EAN8">EAN-8 (Compact)</option>
-                  <option value="UPCA">UPC-A (US Grocery)</option>
-                  <option value="QR">QR Code (2D Data)</option>
+                  <option value="EAN13">{copy("EAN-13 (Standard Retail)", `${isolate('EAN-13')} (معیاری خوردہ)`)}</option>
+                  <option value="CODE128">{copy("Code 128 (Alphanumeric)", `${isolate('Code 128')} (حروف اور اعداد)`)}</option>
+                  <option value="EAN8">{copy("EAN-8 (Compact)", `${isolate('EAN-8')} (مختصر)`)}</option>
+                  <option value="UPCA">{copy("UPC-A (US Grocery)", `${isolate('UPC-A')} (امریکی کریانہ)`)}</option>
+                  <option value="QR">{copy("QR Code (2D Data)", `${isolate('QR')} کوڈ (دو جہتی)`)}</option>
                 </select>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 block mb-1">Label Layout Preset</label>
+                <label className="text-xs font-bold text-slate-700 block mb-1">{label("Label Layout Preset", "لیبل کا سائز اور ترتیب")}</label>
                 <select
                   value={preset}
                   onChange={(e) => setPreset(e.target.value as any)}
                   className="w-full border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold bg-white"
                 >
-                  <option value="thermal_50x30">Thermal 50mm × 30mm</option>
-                  <option value="thermal_40x25">Thermal 40mm × 25mm</option>
-                  <option value="a4_sheet_24">A4 Sheet (24 labels/page)</option>
-                  <option value="a4_sheet_40">A4 Sheet (40 labels/page)</option>
+                  <option value="thermal_50x30">{copy("Thermal 50mm × 30mm", `تھرمل ${isolate('50mm × 30mm')}`)}</option>
+                  <option value="thermal_40x25">{copy("Thermal 40mm × 25mm", `تھرمل ${isolate('40mm × 25mm')}`)}</option>
+                  <option value="a4_sheet_24">{copy("A4 Sheet (24 labels/page)", `${isolate('A4')} شیٹ (فی صفحہ ${isolate(24)} لیبل)`)}</option>
+                  <option value="a4_sheet_40">{copy("A4 Sheet (40 labels/page)", `${isolate('A4')} شیٹ (فی صفحہ ${isolate(40)} لیبل)`)}</option>
                 </select>
               </div>
             </div>
@@ -144,7 +147,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             {/* Label Elements Toggles */}
             <div className="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-2">
               <span className="text-[11px] font-bold text-slate-600 block uppercase">
-                Included Elements
+                {label("Included Elements", "لیبل میں شامل معلومات")}
               </span>
               <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-slate-700">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -154,7 +157,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                     onChange={(e) => setShowStoreName(e.target.checked)}
                     className="w-3.5 h-3.5 rounded text-indigo-600"
                   />
-                  <span>Store Name Header</span>
+                  <span>{label("Store Name Header", "دکان کا نام")}</span>
                 </label>
 
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -164,7 +167,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                     onChange={(e) => setShowUrduName(e.target.checked)}
                     className="w-3.5 h-3.5 rounded text-indigo-600"
                   />
-                  <span>Urdu / Alt Name</span>
+                  <span>{label("Urdu / Alt Name", "اردو یا متبادل نام")}</span>
                 </label>
 
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -174,7 +177,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                     onChange={(e) => setShowPrice(e.target.checked)}
                     className="w-3.5 h-3.5 rounded text-indigo-600"
                   />
-                  <span>Retail Price (PKR)</span>
+                  <span>{label("Retail Price (PKR)", "خوردہ قیمت (PKR)")}</span>
                 </label>
 
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -184,15 +187,15 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                     onChange={(e) => setShowExpiry(e.target.checked)}
                     className="w-3.5 h-3.5 rounded text-indigo-600"
                   />
-                  <span>Expiry Date</span>
+                  <span>{label("Expiry Date", "تاریخِ تنسیخ")}</span>
                 </label>
               </div>
             </div>
 
             {/* Print Quantity */}
             <div className="flex items-center gap-3">
-              <label className="text-xs font-bold text-slate-700">Copies to Print:</label>
-              <input
+              <label className="text-xs font-bold text-slate-700">{label("Copies to Print:", "نقول کی تعداد:")}</label>
+              <input dir="ltr"
                 type="number"
                 min="1"
                 max="500"
@@ -206,7 +209,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
           {/* Right Column: Live Thermal / Sheet Label Preview */}
           <div className="col-span-5 flex flex-col items-center justify-center p-4 bg-slate-100 rounded-2xl border border-slate-200">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
-              Live Label Preview ({preset})
+              {label("Live Label Preview (", "لیبل کا پیش منظر (")}{preset})
             </span>
 
             {/* 50x30mm thermal label mock */}
@@ -227,7 +230,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
 
               {/* Barcode Lines Display */}
               <div className="my-1.5 w-full flex flex-col items-center">
-                <div className="flex items-end justify-center gap-[2px] h-9 w-full px-2">
+                <div dir="ltr" className="flex items-end justify-center gap-[2px] h-9 w-full px-2">
                   {[2, 4, 1, 3, 5, 2, 4, 1, 3, 5, 2, 4, 1, 3, 2, 5, 4, 2, 1, 4, 3, 2, 5, 1].map((h, i) => (
                     <div
                       key={i}
@@ -239,7 +242,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                     />
                   ))}
                 </div>
-                <span className="font-mono font-bold text-[10px] text-slate-900 tracking-widest mt-0.5">
+                <span dir="ltr" className="font-mono font-bold text-[10px] text-slate-900 tracking-widest mt-0.5">
                   {barcodeValue}
                 </span>
               </div>
@@ -251,7 +254,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
                   </span>
                 )}
                 {showExpiry && (
-                  <span className="font-mono text-slate-600">Exp: 10/2026</span>
+                  <span className="font-mono text-slate-600">{label("Exp: 10/2026", `میعاد: ${isolate('10/2026')}`)}</span>
                 )}
               </div>
             </div>
@@ -265,7 +268,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             onClick={onClose}
             className="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
           >
-            Cancel
+            {label("Cancel", "منسوخ کریں")}
           </button>
           <button
             type="button"
@@ -273,7 +276,7 @@ export const BarcodeGeneratorModal: React.FC<BarcodeGeneratorModalProps> = ({
             className="px-6 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition"
           >
             <Printer className="w-4 h-4" />
-            Print {copies} Labels
+            {label("Print", "چھاپیں")} {copies} {label("Labels", "لیبل")}
           </button>
         </div>
       </div>

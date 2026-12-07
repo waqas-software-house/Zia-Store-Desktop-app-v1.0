@@ -1,4 +1,5 @@
 // src/features/pos/components/CustomerSalesInfoModal.tsx — Live SQLite Customer Profile, Credit & Loyalty
+import { PosValue, invoiceStatusUrdu, usePosLocale } from '../posLocale';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   X,
@@ -19,6 +20,7 @@ interface CustomerSalesInfoModalProps {
 }
 
 export const CustomerSalesInfoModal: React.FC<CustomerSalesInfoModalProps> = ({ isOpen, onClose }) => {
+  const { copy, label, dir, ur } = usePosLocale();
   const { tabs, activeTabId } = usePosStore();
   const currentTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
   const { customerName, customerId, taxStatus } = currentTab;
@@ -90,7 +92,7 @@ export const CustomerSalesInfoModal: React.FC<CustomerSalesInfoModalProps> = ({ 
     creditLimitMinor > 0 ? Math.min(100, Math.round((currentBalanceMinor / creditLimitMinor) * 100)) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
+    <div dir={dir} className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 select-none">
       <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 dark:border-slate-700 flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="bg-[#00695C] px-6 py-4 text-white flex items-center justify-between shrink-0">
@@ -100,19 +102,19 @@ export const CustomerSalesInfoModal: React.FC<CustomerSalesInfoModalProps> = ({ 
             </div>
             <div>
               <h3 className="text-base font-extrabold flex items-center gap-2 flex-wrap">
-                <span>{customerName || 'CASH SALE'}</span>
+                <span>{customerId === 1 || !customerName ? label(customerName || 'CASH SALE', 'نقد فروخت') : <bdi>{customerName}</bdi>}</span>
                 <span className="text-[11px] px-2 py-0.5 rounded-full font-bold uppercase bg-white/20 text-white">
-                  {customer?.taxStatus || taxStatus}
+                  {(customer?.taxStatus || taxStatus) === 'Filer' ? label('Filer', 'فائلر') : label('Non-Filer', 'نان فائلر')}
                 </span>
                 <span className="text-[11px] px-2 py-0.5 rounded-full font-bold bg-amber-400 text-slate-950 flex items-center gap-1">
                   <Award className="w-3 h-3" />
-                  {stats.tier} · {stats.loyaltyPoints} pts
+                  {label(stats.tier, ({ Platinum: 'پلاٹینم', Gold: 'طلائی', Silver: 'چاندی', Standard: 'معیاری' } as Record<string, string>)[stats.tier] ?? stats.tier)} · <PosValue>{stats.loyaltyPoints}</PosValue> {label("pts", "پوائنٹس")}
                 </span>
               </h3>
               <p className="text-xs text-teal-100 mt-0.5">
-                ID: #{customerId}
-                {customer?.phone ? ` • Phone: ${customer.phone}` : ''}
-                {customer?.cnicNo ? ` • CNIC: ${customer.cnicNo}` : ''}
+                {label("ID:", "شناختی نمبر:")} <PosValue>#{customerId}</PosValue>
+                {customer?.phone ? <> · {label('Phone:', 'فون:')} <PosValue>{customer.phone}</PosValue></> : ''}
+                {customer?.cnicNo ? <> · {label('CNIC:', 'شناختی کارڈ:')} <PosValue>{customer.cnicNo}</PosValue></> : ''}
               </p>
             </div>
           </div>
@@ -120,7 +122,7 @@ export const CustomerSalesInfoModal: React.FC<CustomerSalesInfoModalProps> = ({ 
             type="button"
             onClick={onClose}
             className="p-1.5 hover:bg-white/20 rounded-full transition text-teal-100 hover:text-white cursor-pointer"
-            aria-label="Close customer info"
+            aria-label={copy("Close customer info", "کسٹمر کی معلومات بند کریں")}
           >
             <X className="w-5 h-5" />
           </button>
@@ -129,7 +131,7 @@ export const CustomerSalesInfoModal: React.FC<CustomerSalesInfoModalProps> = ({ 
         <div className="p-5 overflow-y-auto space-y-4">
           {loading ? (
             <div className="py-12 flex items-center justify-center gap-2 text-xs text-slate-500">
-              <RefreshCw className="w-4 h-4 animate-spin" /> Loading live customer records...
+              <RefreshCw className="w-4 h-4 animate-spin" /> {label("Loading live customer records...", "کسٹمر کا تازہ ریکارڈ لوڈ ہو رہا ہے…")}
             </div>
           ) : (
             <>
@@ -138,10 +140,10 @@ export const CustomerSalesInfoModal: React.FC<CustomerSalesInfoModalProps> = ({ 
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                     <CreditCard className="w-4 h-4 text-[#00695C] dark:text-emerald-400" />
-                    Credit Limit &amp; Udhar Balance
+                    {label("Credit Limit & Udhar Balance", "ادھار کی حد اور بقایا")}
                   </span>
                   <span className="text-xs font-bold text-slate-600 dark:text-slate-300 font-mono">
-                    {creditLimitMinor > 0 ? `${creditUsagePercent}% Used` : 'Walk-in / No Credit Limit'}
+                    {creditLimitMinor > 0 ? <><PosValue>{creditUsagePercent}%</PosValue> {label('Used', 'استعمال ہو چکا ہے')}</> : label('Walk-in / No Credit Limit', 'نقد کسٹمر / ادھار کی حد نہیں')}
                   </span>
                 </div>
 
@@ -162,19 +164,19 @@ export const CustomerSalesInfoModal: React.FC<CustomerSalesInfoModalProps> = ({ 
 
                 <div className="grid grid-cols-3 gap-3 text-xs">
                   <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                    <span className="text-[11px] text-slate-500 block">Credit Limit</span>
+                    <span className="text-[11px] text-slate-500 block">{label("Credit Limit", "ادھار کی حد")}</span>
                     <span dir="ltr" className="font-mono font-extrabold text-slate-900 dark:text-white text-sm">
                       Rs {formatMoney(creditLimitMinor)}
                     </span>
                   </div>
                   <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                    <span className="text-[11px] text-slate-500 block">Current Balance Due</span>
+                    <span className="text-[11px] text-slate-500 block">{label("Current Balance Due", "موجودہ بقایا")}</span>
                     <span dir="ltr" className="font-mono font-extrabold text-rose-600 dark:text-rose-400 text-sm">
                       Rs {formatMoney(currentBalanceMinor)}
                     </span>
                   </div>
                   <div className="bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                    <span className="text-[11px] text-slate-500 block">Lifetime Spend</span>
+                    <span className="text-[11px] text-slate-500 block">{label("Lifetime Spend", "اب تک کی کل خریداری")}</span>
                     <span dir="ltr" className="font-mono font-extrabold text-emerald-700 dark:text-emerald-400 text-sm">
                       Rs {formatMoney(stats.totalSpentMinor)}
                     </span>
@@ -182,7 +184,7 @@ export const CustomerSalesInfoModal: React.FC<CustomerSalesInfoModalProps> = ({ 
                 </div>
                 {creditLimitMinor > 0 && (
                   <div className="mt-2 text-xs text-slate-600 dark:text-slate-300 font-mono">
-                    Available Credit: <strong>Rs {formatMoney(availableCreditMinor)}</strong>
+                    {label("Available Credit:", "دستیاب ادھار:")} <strong>Rs {formatMoney(availableCreditMinor)}</strong>
                   </div>
                 )}
               </div>
@@ -191,21 +193,21 @@ export const CustomerSalesInfoModal: React.FC<CustomerSalesInfoModalProps> = ({ 
               <div>
                 <h4 className="text-xs font-extrabold text-slate-800 dark:text-white uppercase tracking-wider mb-2 flex items-center gap-1.5">
                   <History className="w-4 h-4 text-blue-600" />
-                  <span>Recent Invoices ({customerInvoices.length})</span>
+                  <span>{label("Recent Invoices (", "حالیہ انوائسز (")}{customerInvoices.length})</span>
                 </h4>
                 <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
                   {customerInvoices.length === 0 ? (
                     <div className="p-4 text-center text-xs text-slate-500">
-                      No past invoices recorded for this customer yet.
+                      {label("No past invoices recorded for this customer yet.", "اس کسٹمر کی کوئی سابقہ انوائس نہیں ہے۔")}
                     </div>
                   ) : (
                     <table className="w-full text-xs">
                       <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
                         <tr>
-                          <th className="py-2 px-3 text-left">Invoice #</th>
-                          <th className="py-2 px-3 text-left">Date</th>
-                          <th className="py-2 px-3 text-right">Amount</th>
-                          <th className="py-2 px-3 text-center">Status</th>
+                          <th className="py-2 px-3 text-start">{label("Invoice #", "انوائس نمبر")}</th>
+                          <th className="py-2 px-3 text-start">{label("Date", "تاریخ")}</th>
+                          <th className="py-2 px-3 text-end">{label("Amount", "رقم")}</th>
+                          <th className="py-2 px-3 text-center">{label("Status", "حیثیت")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -217,11 +219,11 @@ export const CustomerSalesInfoModal: React.FC<CustomerSalesInfoModalProps> = ({ 
                             <td className="py-2 px-3 text-slate-600 dark:text-slate-300">
                               {inv.date ? new Date(inv.date).toLocaleDateString() : '—'}
                             </td>
-                            <td dir="ltr" className="py-2 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                            <td dir="ltr" className="py-2 px-3 text-end font-mono font-bold text-slate-900 dark:text-white">
                               Rs {formatMoney(inv.grandTotalMinor)}
                             </td>
                             <td className="py-2 px-3 text-center uppercase font-bold text-[11px]">
-                              {inv.status}
+                              {label(inv.status, invoiceStatusUrdu[inv.status] ?? inv.status)}
                             </td>
                           </tr>
                         ))}
@@ -236,7 +238,7 @@ export const CustomerSalesInfoModal: React.FC<CustomerSalesInfoModalProps> = ({ 
                 <div>
                   <h4 className="text-xs font-extrabold text-slate-800 dark:text-white uppercase tracking-wider mb-2 flex items-center gap-1.5">
                     <TrendingUp className="w-4 h-4 text-emerald-600" />
-                    <span>Top Purchased Products</span>
+                    <span>{label("Top Purchased Products", "سب سے زیادہ خریدی گئی مصنوعات")}</span>
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {stats.mostBought.map((item) => (
@@ -246,7 +248,7 @@ export const CustomerSalesInfoModal: React.FC<CustomerSalesInfoModalProps> = ({ 
                       >
                         <div className="min-w-0">
                           <div className="font-bold text-slate-900 dark:text-white truncate">{item.name}</div>
-                          <div className="text-slate-500 font-mono">Qty: {item.qty}</div>
+                          <div className="text-slate-500 font-mono">{label("Qty:", "مقدار:")} {item.qty}</div>
                         </div>
                         <span dir="ltr" className="font-mono font-bold text-emerald-700 dark:text-emerald-400 shrink-0 ms-2">
                           Rs {formatMoney(item.totalSpendMinor)}
@@ -267,7 +269,7 @@ export const CustomerSalesInfoModal: React.FC<CustomerSalesInfoModalProps> = ({ 
             onClick={onClose}
             className="px-4 py-2 bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold rounded-lg hover:bg-slate-800 transition cursor-pointer"
           >
-            Close
+            {label("Close", "بند کریں")}
           </button>
         </div>
       </div>

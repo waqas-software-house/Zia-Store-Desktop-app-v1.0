@@ -48,6 +48,38 @@ import { DEFAULT_SETTINGS, KEYBOARD_SHORTCUTS } from '../../../shared/constants'
 import type { Customer } from '../../../shared/types';
 import { BrandingScreen } from '../branding/BrandingScreen';
 
+const graphicsQualityUr = { low: 'کم', balanced: 'متوازن', high: 'اعلیٰ', ultra: 'انتہائی اعلیٰ' };
+const animationSpeedUr = { off: 'بند', slow: 'آہستہ', normal: 'معمول' };
+const shortcutLabelsUr: Record<string, string> = {
+  NEW_INVOICE: 'نیا بل', EDIT_QTY: 'مقدار بدلیں', SEARCH_PRODUCTS: 'مصنوعات تلاش کریں',
+  LINE_DISCOUNT: 'شے کی رعایت', HOLD_INVOICE: 'بل روکیں', PAYMENT: 'ادائیگی', CREDIT_SALE: 'ادھار فروخت',
+  FINISH_PAYMENT: 'ادائیگی مکمل کریں', COMMAND_PALETTE: 'فوری تلاش', TOGGLE_READ_MODE: 'مطالعہ موڈ',
+  TOGGLE_AUTO_QTY: 'خودکار مقدار',
+};
+const shortcutDescriptionsUr: Record<string, string> = {
+  NEW_INVOICE: 'نیا بل شروع کریں', EDIT_QTY: 'منتخب شے کی مقدار تبدیل کریں',
+  SEARCH_PRODUCTS: 'مصنوعات کی تلاش کھولیں', LINE_DISCOUNT: 'منتخب شے پر رعایت لگائیں',
+  HOLD_INVOICE: 'موجودہ بل عارضی طور پر روکیں', PAYMENT: 'ادائیگی کی ونڈو کھولیں',
+  CREDIT_SALE: 'ادھار فروخت کی ونڈو کھولیں', FINISH_PAYMENT: 'موجودہ ادائیگی مکمل کریں',
+  COMMAND_PALETTE: 'فوری کارروائیوں کی تلاش کھولیں', TOGGLE_READ_MODE: 'مطالعہ موڈ آن یا آف کریں',
+  TOGGLE_AUTO_QTY: 'خودکار مقدار آن یا آف کریں',
+};
+const backupTriggersUr: Record<string, string> = {
+  manual: 'دستی', auto: 'خودکار', 'pre-migration': 'منتقلی سے پہلے',
+  'pre-update': 'اپ ڈیٹ سے پہلے', 'pre-restore': 'بحالی سے پہلے',
+};
+const entityLabelsUr: Record<string, string> = {
+  products: 'مصنوعات', categories: 'زمرے', customers: 'گاہک', invoices: 'بل',
+  invoice_items: 'بل کی اشیا', stock_movements: 'اسٹاک کی نقل و حرکت', suppliers: 'فراہم کار',
+  cash_book: 'کیش بک', audit_log: 'آڈٹ لاگ',
+};
+const importHeadersUr: Record<string, string> = {
+  name: 'نام', 'product name': 'مصنوع کا نام', 'customer name': 'گاہک کا نام', sku: 'اسٹاک کوڈ',
+  barcode: 'بارکوڈ', cost: 'لاگت', price: 'قیمت', 'sale price': 'قیمت فروخت', stock: 'اسٹاک',
+  qty: 'مقدار', reorder: 'دوبارہ آرڈر کی حد', phone: 'فون', address: 'پتا',
+  tax_status: 'ٹیکس کی حیثیت', credit_limit: 'ادھار کی حد', opening_balance: 'ابتدائی بقایا', balance: 'بقایا',
+};
+
 type SettingsTab =
   | 'general'
   | 'branding'
@@ -90,6 +122,9 @@ export const SettingsScreen: React.FC = () => {
     setGraphicsQuality,
     resetAppearanceDefaults,
   } = useUiStore();
+
+  const ur = uiLanguage === 'ur';
+  const copy = (english: string, urdu: string) => ur ? urdu : english;
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -193,7 +228,7 @@ export const SettingsScreen: React.FC = () => {
 
   const handleSavePrinter = async () => {
     if (!selectedPrinter) {
-      showToast('Please select a printer first', 'error');
+      showToast(copy('Please select a printer first', 'پہلے پرنٹر منتخب کریں۔'), 'error');
       return;
     }
     setIsSavingPrinter(true);
@@ -201,14 +236,14 @@ export const SettingsScreen: React.FC = () => {
       const res = await appApi.print.setThermalPrinter(selectedPrinter);
       if (res.ok) {
         soundPack.play('scan', 0.5);
-        showToast(`Thermal receipt printer saved: "${selectedPrinter}"`, 'success');
+        showToast(copy(`Thermal receipt printer saved: "${selectedPrinter}"`, `حرارتی رسید پرنٹر محفوظ ہو گیا: «${selectedPrinter}»`), 'success');
         setSettings((prev) => ({ ...prev, thermalPrinterName: selectedPrinter }));
         await loadPrinters();
       } else {
-        showToast(res.error || 'Failed to save printer', 'error');
+        showToast(ur ? 'پرنٹر محفوظ نہیں ہو سکا۔' : res.error || 'Failed to save printer', 'error');
       }
     } catch (err: any) {
-      showToast(err.message || 'Error saving printer', 'error');
+      showToast(ur ? 'پرنٹر محفوظ کرنے میں خرابی پیش آئی۔' : err.message || 'Error saving printer', 'error');
     } finally {
       setIsSavingPrinter(false);
     }
@@ -216,23 +251,23 @@ export const SettingsScreen: React.FC = () => {
 
   const handleTestPrint = async () => {
     if (!selectedPrinter) {
-      showToast('Please select a printer before running test print', 'error');
+      showToast(copy('Please select a printer before running test print', 'آزمائشی پرنٹ سے پہلے پرنٹر منتخب کریں۔'), 'error');
       return;
     }
     setIsTestingPrinter(true);
-    showToast(`Sending test receipt directly to "${selectedPrinter}"...`, 'info');
+    showToast(copy(`Sending test receipt directly to "${selectedPrinter}"...`, `آزمائشی رسید براہ راست «${selectedPrinter}» کو بھیجی جا رہی ہے…`), 'info');
 
     try {
       const res = await appApi.print.printThermalTest(selectedPrinter);
       if (res.ok && res.data?.success) {
         soundPack.play('scan', 0.5);
-        showToast(`Test print sent successfully to "${selectedPrinter}"!`, 'success');
+        showToast(copy(`Test print sent successfully to "${selectedPrinter}"!`, `آزمائشی پرنٹ «${selectedPrinter}» کو بھیج دیا گیا۔`), 'success');
       } else {
         const errorMsg = res.data?.error || res.error || 'Test print failed';
-        showToast(errorMsg, 'error');
+        showToast(ur ? 'آزمائشی پرنٹ ناکام ہو گیا۔' : errorMsg, 'error');
       }
     } catch (err: any) {
-      showToast(err.message || 'Test print error', 'error');
+      showToast(ur ? 'آزمائشی پرنٹ میں خرابی پیش آئی۔' : err.message || 'Test print error', 'error');
     } finally {
       setIsTestingPrinter(false);
     }
@@ -283,12 +318,12 @@ export const SettingsScreen: React.FC = () => {
       const res = await appApi.settings.save(settings);
       if (res.ok) {
         soundPack.play('scan', 0.5);
-        showToast('Settings saved and applied successfully!', 'success');
+        showToast(copy('Settings saved and applied successfully!', 'ترتیبات محفوظ اور لاگو ہو گئیں۔'), 'success');
       } else {
-        showToast(res.error || 'Failed to save settings', 'error');
+        showToast(ur ? 'ترتیبات محفوظ نہیں ہو سکیں۔' : res.error || 'Failed to save settings', 'error');
       }
     } catch (err: any) {
-      showToast(err.message, 'error');
+      showToast(ur ? 'ترتیبات محفوظ کرنے میں خرابی پیش آئی۔' : err.message, 'error');
     } finally {
       setIsSaving(false);
     }
@@ -299,15 +334,15 @@ export const SettingsScreen: React.FC = () => {
     try {
       const res = await appApi.backup.create(settings.backupCustomPath || undefined);
       if (res.ok) {
-        showToast('Database backup snapshot created successfully!', 'success');
+        showToast(copy('Database backup snapshot created successfully!', 'ڈیٹابیس کا بیک اپ بن گیا۔'), 'success');
         // Refresh history
         const hRes = await appApi.backup.getHistory();
         if (hRes.ok && hRes.data) setBackupHistory(hRes.data);
       } else {
-        showToast(res.error || 'Backup failed', 'error');
+        showToast(ur ? 'بیک اپ نہیں بن سکا۔' : res.error || 'Backup failed', 'error');
       }
     } catch (err: any) {
-      showToast(err.message, 'error');
+      showToast(ur ? 'بیک اپ بناتے وقت خرابی پیش آئی۔' : err.message, 'error');
     }
   };
 
@@ -315,19 +350,19 @@ export const SettingsScreen: React.FC = () => {
     try {
       const res = await appApi.backup.exportZip();
       if (res.ok) {
-        showToast('Complete ZIP archive created (Database + Images + CNIC scans)!', 'success');
+        showToast(copy('Complete ZIP archive created (Database + Images + CNIC scans)!', 'مکمل ZIP پیکج بن گیا (ڈیٹابیس، تصاویر اور شناختی کارڈ اسکین)۔'), 'success');
       } else {
-        showToast(res.error || 'ZIP export failed', 'error');
+        showToast(ur ? 'ZIP پیکج برآمد نہیں ہو سکا۔' : res.error || 'ZIP export failed', 'error');
       }
     } catch (err: any) {
-      showToast(err.message, 'error');
+      showToast(ur ? 'ZIP پیکج بناتے وقت خرابی پیش آئی۔' : err.message, 'error');
     }
   };
 
   const handleRestoreBackup = async (backupPath: string) => {
     if (
       !window.confirm(
-        'Are you sure you want to restore this backup? A pre-restore safety copy of your active database will be saved automatically first.'
+        copy('Are you sure you want to restore this backup? A pre-restore safety copy of your active database will be saved automatically first.', 'کیا آپ یہ بیک اپ بحال کرنا چاہتے ہیں؟ پہلے موجودہ ڈیٹابیس کی حفاظتی نقل خودکار طور پر محفوظ کی جائے گی۔')
       )
     ) {
       return;
@@ -336,13 +371,13 @@ export const SettingsScreen: React.FC = () => {
     try {
       const res = await appApi.backup.restore(backupPath);
       if (res.ok) {
-        showToast('Database successfully restored from backup! Reloading catalog...', 'success');
+        showToast(copy('Database successfully restored from backup! Reloading catalog...', 'ڈیٹابیس بیک اپ سے بحال ہو گیا۔ فہرست دوبارہ لوڈ ہو رہی ہے…'), 'success');
         setTimeout(() => window.location.reload(), 1200);
       } else {
-        showToast(res.error || 'Restore failed', 'error');
+        showToast(ur ? 'بیک اپ بحال نہیں ہو سکا۔' : res.error || 'Restore failed', 'error');
       }
     } catch (err: any) {
-      showToast(err.message, 'error');
+      showToast(ur ? 'بیک اپ بحال کرتے وقت خرابی پیش آئی۔' : err.message, 'error');
     }
   };
 
@@ -353,10 +388,10 @@ export const SettingsScreen: React.FC = () => {
       const res = await appApi.db.checkHealth();
       if (res.ok) {
         setDbStatus(`PRAGMA check: ${res.data?.integrity || 'OK'}`);
-        showToast('Database integrity check passed (WAL mode consistent)!', 'success');
+        showToast(copy('Database integrity check passed (WAL mode consistent)!', 'ڈیٹابیس کی جانچ کامیاب رہی (WAL موڈ درست ہے)۔'), 'success');
       }
     } catch {
-      showToast('Integrity check encountered an error', 'error');
+      showToast(copy('Integrity check encountered an error', 'ڈیٹابیس کی جانچ میں خرابی پیش آئی۔'), 'error');
     } finally {
       setIsRunningMaintenance(false);
     }
@@ -367,12 +402,12 @@ export const SettingsScreen: React.FC = () => {
     try {
       const res = await appApi.db.vacuum();
       if (res.ok) {
-        showToast('VACUUM complete: Unused pages freed and DB file compacted!', 'success');
+        showToast(copy('VACUUM complete: Unused pages freed and DB file compacted!', 'VACUUM مکمل: غیر استعمال شدہ صفحات ہٹا کر ڈیٹابیس کا حجم کم کر دیا گیا۔'), 'success');
         const dRes = await appApi.db.getDiagnostics();
         if (dRes.ok && dRes.data) setDiagnostics(dRes.data);
       }
     } catch {
-      showToast('Vacuum command failed', 'error');
+      showToast(copy('Vacuum command failed', 'VACUUM کمانڈ ناکام ہو گئی۔'), 'error');
     } finally {
       setIsRunningMaintenance(false);
     }
@@ -383,10 +418,10 @@ export const SettingsScreen: React.FC = () => {
     try {
       const res = await appApi.db.reindex();
       if (res.ok) {
-        showToast('REINDEX complete: B-Trees and FTS5 search indexes rebuilt!', 'success');
+        showToast(copy('REINDEX complete: B-Trees and FTS5 search indexes rebuilt!', 'REINDEX مکمل: B-Tree اور FTS5 تلاش کے اشاریے دوبارہ بن گئے۔'), 'success');
       }
     } catch {
-      showToast('Reindex command failed', 'error');
+      showToast(copy('Reindex command failed', 'REINDEX کمانڈ ناکام ہو گئی۔'), 'error');
     } finally {
       setIsRunningMaintenance(false);
     }
@@ -395,11 +430,11 @@ export const SettingsScreen: React.FC = () => {
   const handleReSeedDemo = async () => {
     if (
       window.confirm(
-        'Reset all demo data to default catalog state? Any unsaved live entries will be reset.'
+        copy('Reset all demo data to default catalog state? Any unsaved live entries will be reset.', 'تمام نمونہ ڈیٹا اصل حالت میں بحال کریں؟ جو اندراجات محفوظ نہیں کیے گئے وہ ختم ہو جائیں گے۔')
       )
     ) {
       await appApi.db.seedDemo();
-      showToast('Demo data re-seeded successfully! Reloading...', 'success');
+      showToast(copy('Demo data re-seeded successfully! Reloading...', 'نمونہ ڈیٹا بحال ہو گیا۔ دوبارہ لوڈ ہو رہا ہے…'), 'success');
       setTimeout(() => window.location.reload(), 1000);
     }
   };
@@ -407,13 +442,13 @@ export const SettingsScreen: React.FC = () => {
   // --- IMPORT WIZARD CSV PARSING ---
   const handleParseCsv = () => {
     if (!csvRawText.trim()) {
-      showToast('Please paste CSV content to parse', 'error');
+      showToast(copy('Please paste CSV content to parse', 'پڑھنے کے لیے CSV متن چسپاں کریں۔'), 'error');
       return;
     }
 
     const lines = csvRawText.trim().split('\n').map((l) => l.trim()).filter(Boolean);
     if (lines.length < 2) {
-      showToast('CSV must have at least a header row and 1 data row', 'error');
+      showToast(copy('CSV must have at least a header row and 1 data row', 'CSV میں کم از کم ایک عنوانی قطار اور ڈیٹا کی ایک قطار ہونی چاہیے۔'), 'error');
       return;
     }
 
@@ -432,7 +467,7 @@ export const SettingsScreen: React.FC = () => {
     }
 
     setParsedImportRows(parsed);
-    showToast(`Successfully parsed ${parsed.length} records!`, 'info');
+    showToast(copy(`Successfully parsed ${parsed.length} records!`, `${parsed.length} ریکارڈز پڑھ لیے گئے۔`), 'info');
   };
 
   const handleExecuteImport = async () => {
@@ -466,23 +501,23 @@ export const SettingsScreen: React.FC = () => {
       const res = await appApi.import.legacyBatch(payload);
       if (res.ok) {
         showToast(
-          `Import successful! Added ${res.data?.importedProducts || 0} products, ${res.data?.importedCustomers || 0} customers.`,
+          copy(`Import successful! Added ${res.data?.importedProducts || 0} products, ${res.data?.importedCustomers || 0} customers.`, `درآمد مکمل: ${res.data?.importedProducts || 0} مصنوعات اور ${res.data?.importedCustomers || 0} گاہک شامل ہوئے۔`),
           'success'
         );
         setParsedImportRows([]);
         setCsvRawText('');
       } else {
-        showToast(res.error || 'Import failed', 'error');
+        showToast(ur ? 'ڈیٹا درآمد نہیں ہو سکا۔' : res.error || 'Import failed', 'error');
       }
     } catch (err: any) {
-      showToast(err.message, 'error');
+      showToast(ur ? 'درآمد کے دوران خرابی پیش آئی۔' : err.message, 'error');
     } finally {
       setIsImporting(false);
     }
   };
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden p-3 gap-3 bg-[#F3F6FB]">
+    <div className="flex-1 flex flex-col overflow-hidden p-3 gap-3 bg-[#F3F6FB]" lang={uiLanguage} dir={ur ? 'rtl' : 'ltr'}>
       {/* Top Header */}
       <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
@@ -490,8 +525,8 @@ export const SettingsScreen: React.FC = () => {
             <Settings className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-extrabold text-slate-800">System Settings & Data Safety Hub</h2>
-            <p className="text-xs text-slate-500">Business rules, automated SQLite backups, diagnostics, shortcuts & legacy import</p>
+            <h2 className="text-base font-extrabold text-slate-800">{copy('System Settings & Data Safety Hub', 'نظام کی ترتیبات اور ڈیٹا کا تحفظ')}</h2>
+            <p className="text-xs text-slate-500">{copy('Business rules, automated SQLite backups, diagnostics, shortcuts & legacy import', 'کاروباری اصول، خودکار SQLite بیک اپ، تشخیص، شارٹ کٹس اور پرانے ڈیٹا کی درآمد')}</p>
           </div>
         </div>
 
@@ -501,7 +536,7 @@ export const SettingsScreen: React.FC = () => {
             className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Instant Backup</span>
+            <span>{copy('Instant Backup', 'فوری بیک اپ')}</span>
           </button>
           <button
             onClick={() => handleSaveSettings()}
@@ -509,7 +544,7 @@ export const SettingsScreen: React.FC = () => {
             className="flex items-center gap-1.5 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm transition"
           >
             <Save className="w-3.5 h-3.5" />
-            <span>{isSaving ? 'Saving...' : 'Save All Settings'}</span>
+            <span>{isSaving ? copy('Saving...', 'محفوظ ہو رہا ہے…') : copy('Save All Settings', 'تمام ترتیبات محفوظ کریں')}</span>
           </button>
         </div>
       </div>
@@ -523,7 +558,7 @@ export const SettingsScreen: React.FC = () => {
           }`}
         >
           <Store className="w-3.5 h-3.5" />
-          <span>Store Profile</span>
+          <span>{copy('Store Profile', 'دکان کا پروفائل')}</span>
         </button>
 
         <button
@@ -533,7 +568,7 @@ export const SettingsScreen: React.FC = () => {
           }`}
         >
           <Palette className="w-3.5 h-3.5 text-indigo-500" />
-          <span>Logo & Branding</span>
+          <span>{copy('Logo & Branding', 'لوگو اور برانڈنگ')}</span>
         </button>
 
         <button
@@ -543,7 +578,7 @@ export const SettingsScreen: React.FC = () => {
           }`}
         >
           <Printer className="w-3.5 h-3.5 text-blue-500" />
-          <span>Printer Settings</span>
+          <span>{copy('Printer Settings', 'پرنٹر کی ترتیبات')}</span>
         </button>
 
         <button
@@ -553,7 +588,7 @@ export const SettingsScreen: React.FC = () => {
           }`}
         >
           <CreditCard className="w-3.5 h-3.5" />
-          <span>Billing & POS Rules</span>
+          <span>{copy('Billing & POS Rules', 'بلنگ اور پی او ایس کے اصول')}</span>
         </button>
 
         <button
@@ -563,7 +598,7 @@ export const SettingsScreen: React.FC = () => {
           }`}
         >
           <Percent className="w-3.5 h-3.5" />
-          <span>Taxes & Expiry</span>
+          <span>{copy('Taxes & Expiry', 'ٹیکس اور میعاد')}</span>
         </button>
 
         <button
@@ -573,7 +608,7 @@ export const SettingsScreen: React.FC = () => {
           }`}
         >
           <Keyboard className="w-3.5 h-3.5" />
-          <span>Key Shortcuts</span>
+          <span>{copy('Key Shortcuts', 'کی بورڈ شارٹ کٹس')}</span>
         </button>
 
         <button
@@ -583,7 +618,7 @@ export const SettingsScreen: React.FC = () => {
           }`}
         >
           <Palette className="w-3.5 h-3.5" />
-          <span>Theme & Audio</span>
+          <span>{copy('Theme & Audio', 'تھیم اور آواز')}</span>
         </button>
 
         <button
@@ -593,7 +628,7 @@ export const SettingsScreen: React.FC = () => {
           }`}
         >
           <ShieldCheck className="w-3.5 h-3.5" />
-          <span>Backups & Disaster Recovery</span>
+          <span>{copy('Backups & Disaster Recovery', 'بیک اپ اور ہنگامی بحالی')}</span>
         </button>
 
         <button
@@ -603,7 +638,7 @@ export const SettingsScreen: React.FC = () => {
           }`}
         >
           <Database className="w-3.5 h-3.5" />
-          <span>Diagnostics & Engine</span>
+          <span>{copy('Diagnostics & Engine', 'نظام کی تشخیص')}</span>
         </button>
 
         <button
@@ -613,7 +648,7 @@ export const SettingsScreen: React.FC = () => {
           }`}
         >
           <FileSpreadsheet className="w-3.5 h-3.5" />
-          <span>Old Software Import</span>
+          <span>{copy('Old Software Import', 'پرانے سافٹ ویئر سے درآمد')}</span>
         </button>
 
         <button
@@ -623,7 +658,7 @@ export const SettingsScreen: React.FC = () => {
           }`}
         >
           <Network className="w-3.5 h-3.5" />
-          <span>LAN Multi-Terminal</span>
+          <span>{copy('LAN Multi-Terminal', 'مقامی نیٹ ورک کے ٹرمینلز')}</span>
         </button>
       </div>
 
@@ -634,13 +669,14 @@ export const SettingsScreen: React.FC = () => {
           <div className="max-w-3xl space-y-4">
             <h3 className="font-extrabold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
               <Store className="w-4 h-4 text-blue-600" />
-              <span>Official Business Identity</span>
+              <span>{copy('Official Business Identity', 'کاروبار کی سرکاری شناخت')}</span>
             </h3>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Business Name (English) *</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Business Name (English) *', 'کاروبار کا نام (انگریزی) *')}</label>
                 <input
+                  dir="ltr"
                   type="text"
                   value={settings.storeName}
                   onChange={(e) => setSettings({ ...settings, storeName: e.target.value })}
@@ -649,7 +685,7 @@ export const SettingsScreen: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">دکان کا نام (اردو) / Urdu Store Name</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('دکان کا نام (اردو) / Urdu Store Name', 'دکان کا نام (اردو)')}</label>
                 <input
                   type="text"
                   dir="rtl"
@@ -660,8 +696,9 @@ export const SettingsScreen: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Official Phone / WhatsApp</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Official Phone / WhatsApp', 'کاروباری فون / واٹس ایپ')}</label>
                 <input
+                  dir="ltr"
                   type="text"
                   value={settings.storePhone}
                   onChange={(e) => setSettings({ ...settings, storePhone: e.target.value })}
@@ -670,8 +707,9 @@ export const SettingsScreen: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Official Email Address</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Official Email Address', 'کاروباری ای میل پتہ')}</label>
                 <input
+                  dir="ltr"
                   type="email"
                   value={settings.storeEmail}
                   onChange={(e) => setSettings({ ...settings, storeEmail: e.target.value })}
@@ -680,8 +718,9 @@ export const SettingsScreen: React.FC = () => {
               </div>
 
               <div className="col-span-2">
-                <label className="block text-xs font-bold text-slate-700 mb-1">Physical Store Address</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Physical Store Address', 'دکان کا پتہ')}</label>
                 <input
+                  dir="auto"
                   type="text"
                   value={settings.storeAddress}
                   onChange={(e) => setSettings({ ...settings, storeAddress: e.target.value })}
@@ -690,10 +729,11 @@ export const SettingsScreen: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">NTN / Sales Tax Reg Number</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('NTN / Sales Tax Reg Number', 'این ٹی این / سیلز ٹیکس رجسٹریشن نمبر')}</label>
                 <input
+                  dir="ltr"
                   type="text"
-                  placeholder="e.g. 1234567-8"
+                  placeholder={copy('e.g. 1234567-8', '1234567-8')}
                   value={settings.ntnNumber}
                   onChange={(e) => setSettings({ ...settings, ntnNumber: e.target.value })}
                   className="w-full px-3 py-2 text-xs font-mono border rounded-lg"
@@ -701,8 +741,9 @@ export const SettingsScreen: React.FC = () => {
               </div>
 
               <div className="col-span-2">
-                <label className="block text-xs font-bold text-slate-700 mb-1">Thermal Receipt Footer Policy Note</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Thermal Receipt Footer Policy Note', 'حرارتی رسید کے آخر میں پالیسی کا نوٹ')}</label>
                 <textarea
+                  dir="auto"
                   rows={2}
                   value={settings.receiptFooterNote}
                   onChange={(e) => setSettings({ ...settings, receiptFooterNote: e.target.value })}
@@ -727,10 +768,10 @@ export const SettingsScreen: React.FC = () => {
               <div>
                 <h3 className="font-extrabold text-sm text-slate-800 flex items-center gap-2">
                   <Printer className="w-4 h-4 text-blue-600" />
-                  <span>THERMAL RECEIPT PRINTER</span>
+                  <span>{copy('THERMAL RECEIPT PRINTER', 'حرارتی رسید پرنٹر')}</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Direct silent printing for 80mm POS receipts. Bypasses Windows print dialogs.
+                  {copy('Direct silent printing for 80mm POS receipts. Bypasses Windows print dialogs.', '80 ملی میٹر کی پی او ایس رسیدیں ونڈوز کی پرنٹ ونڈو کھولے بغیر براہ راست پرنٹ کریں۔')}
                 </p>
               </div>
               <button
@@ -740,7 +781,7 @@ export const SettingsScreen: React.FC = () => {
                 className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg shadow-2xs transition"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingPrinters ? 'animate-spin' : ''}`} />
-                <span>Refresh Printers</span>
+                <span>{copy('Refresh Printers', 'پرنٹرز کی فہرست تازہ کریں')}</span>
               </button>
             </div>
 
@@ -749,15 +790,15 @@ export const SettingsScreen: React.FC = () => {
               <div className="p-3.5 rounded-xl border bg-amber-50 border-amber-200 text-amber-900 text-xs space-y-1">
                 <div className="flex items-center gap-2 font-bold">
                   <AlertTriangle className="w-4 h-4 text-amber-600" />
-                  <span>Thermal printer is not configured.</span>
+                  <span>{copy('Thermal printer is not configured.', 'حرارتی پرنٹر ترتیب نہیں دیا گیا۔')}</span>
                 </div>
                 {thermalInfo.detectedName ? (
                   <p className="text-slate-700">
-                    Likely receipt printer detected: <strong className="text-slate-900 font-mono">{thermalInfo.detectedName}</strong>. Select it below and click <strong>Save Printer</strong> to enable direct silent printing.
+                    {copy('Likely receipt printer detected: ', 'ممکنہ رسید پرنٹر ملا: ')}<strong className="text-slate-900 font-mono"><bdi>{thermalInfo.detectedName}</bdi></strong>{copy('. Select it below and click ', '۔ براہ راست پرنٹ کے لیے اسے نیچے منتخب کریں اور ')}<strong>{copy('Save Printer', 'پرنٹر محفوظ کریں')}</strong>{copy(' to enable direct silent printing.', ' دبائیں۔')}
                   </p>
                 ) : (
                   <p className="text-slate-700">
-                    Please select your 80mm thermal receipt printer from the dropdown below and click <strong>Save Printer</strong>. Silent printing will never be sent to Microsoft Print to PDF or generic A4 devices.
+                    {copy('Please select your 80mm thermal receipt printer from the dropdown below and click ', 'نیچے فہرست سے 80 ملی میٹر کا حرارتی رسید پرنٹر منتخب کریں اور ')}<strong>{copy('Save Printer', 'پرنٹر محفوظ کریں')}</strong>{copy('. Silent printing will never be sent to Microsoft Print to PDF or generic A4 devices.', ' دبائیں۔ براہ راست پرنٹ Microsoft Print to PDF یا عام A4 پرنٹر پر نہیں بھیجا جائے گا۔')}
                   </p>
                 )}
               </div>
@@ -768,7 +809,7 @@ export const SettingsScreen: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Printer:
+                    {copy('Printer:', 'پرنٹر:')}
                   </label>
                   <div className="flex gap-2">
                     <select
@@ -776,61 +817,61 @@ export const SettingsScreen: React.FC = () => {
                       onChange={(e) => setSelectedPrinter(e.target.value)}
                       className="flex-1 px-3 py-2 text-xs font-bold font-mono border border-slate-300 rounded-lg bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
                     >
-                      <option value="">-- Choose Installed Windows Printer --</option>
+                      <option value="">{copy('-- Choose Installed Windows Printer --', '— ونڈوز میں نصب پرنٹر منتخب کریں —')}</option>
                       {printersList.map((p) => (
                         <option key={p.name} value={p.name}>
-                          {p.name} {p.isDefault ? '(Default)' : ''}
+                          {p.name} {p.isDefault ? copy('(Default)', '(طے شدہ)') : ''}
                         </option>
                       ))}
                     </select>
                   </div>
                   <span className="text-[11px] text-slate-500 mt-1 block">
-                    Select the physical USB or Network thermal receipt printer installed in Windows.
+                    {copy('Select the physical USB or Network thermal receipt printer installed in Windows.', 'ونڈوز میں نصب یو ایس بی یا نیٹ ورک والا حرارتی رسید پرنٹر منتخب کریں۔')}
                   </span>
                 </div>
 
                 {/* Status card */}
                 <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-500 font-medium">Status:</span>
+                    <span className="text-slate-500 font-medium">{copy('Status:', 'حالت:')}</span>
                     <span className="font-bold flex items-center gap-1.5">
                       {thermalInfo.isConfigured && printersList.some((p) => p.name === selectedPrinter) ? (
                         <>
                           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                          <span className="text-emerald-700">● Connected</span>
+                          <span className="text-emerald-700">{copy('● Connected', '● منسلک')}</span>
                         </>
                       ) : selectedPrinter ? (
                         <>
                           <span className="w-2 h-2 rounded-full bg-blue-500" />
-                          <span className="text-blue-700">● Ready to Save</span>
+                          <span className="text-blue-700">{copy('● Ready to Save', '● محفوظ کرنے کے لیے تیار')}</span>
                         </>
                       ) : (
                         <>
                           <span className="w-2 h-2 rounded-full bg-amber-500" />
-                          <span className="text-amber-700">● Not Configured</span>
+                          <span className="text-amber-700">{copy('● Not Configured', '● ترتیب نہیں دیا گیا')}</span>
                         </>
                       )}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-500 font-medium">Paper:</span>
-                    <span className="font-bold text-slate-800">80mm</span>
+                    <span className="text-slate-500 font-medium">{copy('Paper:', 'کاغذ:')}</span>
+                    <span className="font-bold text-slate-800">{copy('80mm', '80 ملی میٹر')}</span>
                   </div>
 
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-500 font-medium">Printing Mode:</span>
-                    <span className="font-bold text-emerald-700">Direct / Silent</span>
+                    <span className="text-slate-500 font-medium">{copy('Printing Mode:', 'طریقۂ پرنٹ:')}</span>
+                    <span className="font-bold text-emerald-700">{copy('Direct / Silent', 'براہ راست / بغیر پرنٹ ونڈو کے')}</span>
                   </div>
                 </div>
 
                 {/* Technical specifications */}
                 <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1.5 text-slate-600">
-                  <div className="font-bold text-slate-800">80mm Specifications:</div>
-                  <div>• Paper width: 80mm roll (~302px at 96 DPI)</div>
-                  <div>• Margins: 0 (Border-to-border printable area)</div>
-                  <div>• Height: Auto-growing (matches number of items)</div>
-                  <div>• QR Code: Offline vector SVG bill verification</div>
+                  <div className="font-bold text-slate-800">{copy('80mm Specifications:', '80 ملی میٹر کاغذ کی تفصیلات:')}</div>
+                  <div>{copy('• Paper width: 80mm roll (~302px at 96 DPI)', '• چوڑائی: 80 ملی میٹر کا رول (96 DPI پر تقریباً 302 پکسل)')}</div>
+                  <div>{copy('• Margins: 0 (Border-to-border printable area)', '• حاشیے: صفر (کنارے سے کنارے تک پرنٹ)')}</div>
+                  <div>{copy('• Height: Auto-growing (matches number of items)', '• لمبائی: اشیا کی تعداد کے مطابق خودکار')}</div>
+                  <div>{copy('• QR Code: Offline vector SVG bill verification', '• کیو آر کوڈ: SVG کے ذریعے آف لائن بل کی تصدیق')}</div>
                 </div>
               </div>
 
@@ -843,7 +884,7 @@ export const SettingsScreen: React.FC = () => {
                   className="flex items-center gap-1.5 px-4 py-2 border border-blue-600 text-blue-700 hover:bg-blue-50 rounded-lg text-xs font-bold shadow-2xs transition active:scale-98 disabled:opacity-50"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>{isTestingPrinter ? 'Printing Test...' : 'Test Print'}</span>
+                  <span>{isTestingPrinter ? copy('Printing Test...', 'آزمائشی رسید پرنٹ ہو رہی ہے…') : copy('Test Print', 'آزمائشی پرنٹ')}</span>
                 </button>
 
                 <button
@@ -853,7 +894,7 @@ export const SettingsScreen: React.FC = () => {
                   className="flex items-center gap-1.5 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm transition active:scale-98 disabled:opacity-50"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{isSavingPrinter ? 'Saving...' : 'Save Printer'}</span>
+                  <span>{isSavingPrinter ? copy('Saving...', 'محفوظ ہو رہا ہے…') : copy('Save Printer', 'پرنٹر محفوظ کریں')}</span>
                 </button>
               </div>
             </div>
@@ -863,7 +904,7 @@ export const SettingsScreen: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span>Digital Weighing Scale (RS-232 / USB / Bluetooth)</span>
+                    <span>{copy('Digital Weighing Scale (RS-232 / USB / Bluetooth)', 'ڈیجیٹل ترازو (RS-232 / USB / بلوٹوتھ)')}</span>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         scaleConnected
@@ -871,23 +912,23 @@ export const SettingsScreen: React.FC = () => {
                           : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                       }`}
                     >
-                      {scaleConnected ? 'Connected' : 'Disconnected'}
+                      {scaleConnected ? copy('Connected', 'منسلک') : copy('Disconnected', 'غیر منسلک')}
                     </span>
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    Supports CAS, Toledo, Mettler, and generic serial scales via Web Serial API.
+                    {copy('Supports CAS, Toledo, Mettler, and generic serial scales via Web Serial API.', 'Web Serial API کے ذریعے CAS، Toledo، Mettler اور عام سیریل ترازو کی معاونت۔')}
                   </p>
                 </div>
 
                 {scaleReading && (
                   <div className="px-3 py-1.5 rounded-lg bg-slate-900 text-emerald-400 font-mono font-extrabold text-sm flex items-center gap-2">
-                    <span dir="ltr">{scaleReading.weightKg.toFixed(3)} kg</span>
+                    <span><bdi dir="ltr">{scaleReading.weightKg.toFixed(3)}</bdi> {copy('kg', 'کلوگرام')}</span>
                     <span
                       className={`text-[10px] px-1.5 py-0.5 rounded ${
                         scaleReading.stable ? 'bg-emerald-700 text-white' : 'bg-amber-500 text-slate-950'
                       }`}
                     >
-                      {scaleReading.stable ? 'STABLE' : 'MOTION'}
+                      {scaleReading.stable ? copy('STABLE', 'مستحکم') : copy('MOTION', 'حرکت میں')}
                     </span>
                   </div>
                 )}
@@ -900,10 +941,10 @@ export const SettingsScreen: React.FC = () => {
                   disabled={scaleConnected}
                   className="px-2.5 py-1.5 text-xs font-mono border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800"
                 >
-                  <option value={2400}>2400 baud</option>
-                  <option value={4800}>4800 baud</option>
-                  <option value={9600}>9600 baud (Standard)</option>
-                  <option value={19200}>19200 baud</option>
+                  <option value={2400}>{copy('2400 baud', '2400 باڈ')}</option>
+                  <option value={4800}>{copy('4800 baud', '4800 باڈ')}</option>
+                  <option value={9600}>{copy('9600 baud (Standard)', '9600 باڈ (معیاری)')}</option>
+                  <option value={19200}>{copy('19200 baud', '19200 باڈ')}</option>
                 </select>
 
                 {!scaleConnected ? (
@@ -911,25 +952,25 @@ export const SettingsScreen: React.FC = () => {
                     type="button"
                     onClick={async () => {
                       if (!isWebSerialSupported()) {
-                        showToast('Web Serial API unavailable — use Test Sample Frame', 'info');
+                        showToast(copy('Web Serial API unavailable — use Test Sample Frame', 'Web Serial API دستیاب نہیں؛ نمونہ فریم آزمائیں۔'), 'info');
                         return;
                       }
                       try {
                         const handle = await connectSerialScale(
                           { baudRate: scaleBaudRate },
                           (reading) => setScaleReading(reading),
-                          (err) => showToast(`Scale error: ${err.message}`, 'error')
+                          (err) => showToast(ur ? 'ترازو میں خرابی پیش آئی۔' : `Scale error: ${err.message}`, 'error')
                         );
                         setScaleHandle(handle);
                         setScaleConnected(true);
-                        showToast('Digital weighing scale connected!', 'success');
+                        showToast(copy('Digital weighing scale connected!', 'ڈیجیٹل ترازو منسلک ہو گیا۔'), 'success');
                       } catch (err: any) {
-                        showToast(err?.message || 'Scale connection cancelled', 'info');
+                        showToast(ur ? 'ترازو کی کنکشن درخواست منسوخ ہو گئی۔' : err?.message || 'Scale connection cancelled', 'info');
                       }
                     }}
                     className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition cursor-pointer"
                   >
-                    Connect Serial Scale (COM/USB)
+                    {copy('Connect Serial Scale (COM/USB)', 'سیریل ترازو منسلک کریں (COM/USB)')}
                   </button>
                 ) : (
                   <button
@@ -938,11 +979,11 @@ export const SettingsScreen: React.FC = () => {
                       await scaleHandle?.disconnect();
                       setScaleHandle(null);
                       setScaleConnected(false);
-                      showToast('Weighing scale disconnected', 'info');
+                      showToast(copy('Weighing scale disconnected', 'ترازو کا کنکشن ختم ہو گیا۔'), 'info');
                     }}
                     className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold transition cursor-pointer"
                   >
-                    Disconnect Scale
+                    {copy('Disconnect Scale', 'ترازو کا کنکشن ختم کریں')}
                   </button>
                 )}
 
@@ -952,21 +993,21 @@ export const SettingsScreen: React.FC = () => {
                     const sample = parseScaleFrame('ST,GS,+001.450kg');
                     if (sample) {
                       setScaleReading(sample);
-                      showToast(`Parsed sample frame: ${sample.weightKg} kg (STABLE)`, 'success');
+                      showToast(copy(`Parsed sample frame: ${sample.weightKg} kg (STABLE)`, `نمونہ فریم پڑھ لیا گیا: ${sample.weightKg} کلوگرام (مستحکم)۔`), 'success');
                     }
                   }}
                   className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-xs font-bold transition cursor-pointer"
                 >
-                  Test Sample Frame
+                  {copy('Test Sample Frame', 'نمونہ فریم آزمائیں')}
                 </button>
               </div>
             </div>
 
             {/* Note on Normal / PDF printing */}
             <div className="p-4 bg-blue-50/60 rounded-xl border border-blue-200/80 text-xs text-blue-900 space-y-1">
-              <span className="font-bold block text-blue-950">Normal Print & PDF Invoices:</span>
+              <span className="font-bold block text-blue-950">{copy('Normal Print & PDF Invoices:', 'عام پرنٹ اور PDF بل:')}</span>
               <p className="text-blue-800">
-                The POS sales interface still provides the <strong>Normal Print / PDF</strong> button which will invoke the standard Windows print dialog for A4/Letter size laser printers and digital PDF export whenever needed.
+                {copy('The POS sales interface still provides the ', 'فروخت کی اسکرین میں ')}<strong>{copy('Normal Print / PDF', 'عام پرنٹ / PDF')}</strong>{copy(' button which will invoke the standard Windows print dialog for A4/Letter size laser printers and digital PDF export whenever needed.', ' کا بٹن A4 یا لیٹر لیزر پرنٹر اور PDF برآمد کے لیے ونڈوز کی عام پرنٹ ونڈو کھولتا ہے۔')}
               </p>
             </div>
           </div>
@@ -977,20 +1018,22 @@ export const SettingsScreen: React.FC = () => {
           <div className="max-w-3xl space-y-4">
             <h3 className="font-extrabold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
               <CreditCard className="w-4 h-4 text-emerald-600" />
-              <span>Checkout Rules & Financial Rounding</span>
+              <span>{copy('Checkout Rules & Financial Rounding', 'ادائیگی کے اصول اور رقم کو گول کرنا')}</span>
             </h3>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Currency Code & Symbol</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Currency Code & Symbol', 'کرنسی کا کوڈ اور علامت')}</label>
                 <div className="flex gap-2">
                   <input
+                    dir="ltr"
                     type="text"
                     value={settings.currency}
                     onChange={(e) => setSettings({ ...settings, currency: e.target.value })}
                     className="w-1/2 px-3 py-2 text-xs font-bold border rounded-lg"
                   />
                   <input
+                    dir="ltr"
                     type="text"
                     value={settings.currencySymbol}
                     onChange={(e) => setSettings({ ...settings, currencySymbol: e.target.value })}
@@ -1000,20 +1043,20 @@ export const SettingsScreen: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Total Amount Rounding</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Total Amount Rounding', 'رقم کو گول کرنے کا طریقہ')}</label>
                 <select
                   value={settings.roundingMode}
                   onChange={(e) => setSettings({ ...settings, roundingMode: e.target.value })}
                   className="w-full px-3 py-2 text-xs border rounded-lg bg-white"
                 >
-                  <option value="none">Exact Minor Units (No Rounding)</option>
-                  <option value="nearest_one">Round to Nearest 1 PKR</option>
-                  <option value="nearest_five">Round to Nearest 5 PKR (Cashier friendly)</option>
+                  <option value="none">{copy('Exact Minor Units (No Rounding)', 'اصل رقم (گول نہ کریں)')}</option>
+                  <option value="nearest_one">{copy('Round to Nearest 1 PKR', 'قریب ترین 1 روپے تک گول کریں')}</option>
+                  <option value="nearest_five">{copy('Round to Nearest 5 PKR (Cashier friendly)', 'قریب ترین 5 روپے تک گول کریں (کیشیئر کی سہولت کے لیے)')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Default Customer on Register</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Default Customer on Register', 'رجسٹر پر پہلے سے منتخب گاہک')}</label>
                 <select
                   value={settings.defaultCustomerId}
                   onChange={(e) => setSettings({ ...settings, defaultCustomerId: e.target.value })}
@@ -1028,8 +1071,9 @@ export const SettingsScreen: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Invoice Series Prefix</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Invoice Series Prefix', 'بل سیریز کا سابقہ')}</label>
                 <input
+                  dir="ltr"
                   type="text"
                   value={settings.invoiceSeries}
                   onChange={(e) => setSettings({ ...settings, invoiceSeries: e.target.value })}
@@ -1038,16 +1082,16 @@ export const SettingsScreen: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Receipt Paper Width</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Receipt Paper Width', 'رسید کے کاغذ کی چوڑائی')}</label>
                 <select
                   value={settings.receiptPaperWidth}
                   onChange={(e) => setSettings({ ...settings, receiptPaperWidth: e.target.value })}
                   className="w-full px-3 py-2 text-xs border rounded-lg bg-white"
                 >
-                  <option value="80mm">80mm Thermal Receipt (Standard Retail)</option>
-                  <option value="58mm">58mm Thermal Receipt (Compact)</option>
-                  <option value="a4">A4 Full Sheet Invoice</option>
-                  <option value="a5">A5 Half Sheet Invoice</option>
+                  <option value="80mm">{copy('80mm Thermal Receipt (Standard Retail)', '80 ملی میٹر حرارتی رسید (معیاری)')}</option>
+                  <option value="58mm">{copy('58mm Thermal Receipt (Compact)', '58 ملی میٹر حرارتی رسید (مختصر)')}</option>
+                  <option value="a4">{copy('A4 Full Sheet Invoice', 'A4 پورے صفحے کا بل')}</option>
+                  <option value="a5">{copy('A5 Half Sheet Invoice', 'A5 آدھے صفحے کا بل')}</option>
                 </select>
               </div>
 
@@ -1061,8 +1105,8 @@ export const SettingsScreen: React.FC = () => {
                     className="w-4 h-4 text-rose-600 rounded"
                   />
                   <div>
-                    <div className="text-xs font-bold text-slate-800">Allow Negative Stock Selling</div>
-                    <div className="text-[11px] text-slate-500">Enable cashiers to sell items when physical count is greater than software balance</div>
+                    <div className="text-xs font-bold text-slate-800">{copy('Allow Negative Stock Selling', 'منفی اسٹاک پر فروخت کی اجازت')}</div>
+                    <div className="text-[11px] text-slate-500">{copy('Enable cashiers to sell items when physical count is greater than software balance', 'اگر اصل اسٹاک سافٹ ویئر میں درج مقدار سے زیادہ ہو تو کیشیئر اشیا فروخت کر سکتے ہیں۔')}</div>
                   </div>
                 </label>
 
@@ -1074,8 +1118,8 @@ export const SettingsScreen: React.FC = () => {
                     className="w-4 h-4 text-emerald-600 rounded"
                   />
                   <div>
-                    <div className="text-xs font-bold text-slate-800">Auto-Print Thermal Receipt on Payment</div>
-                    <div className="text-[11px] text-slate-500">Automatically dispatches receipt to default printer upon invoice completion</div>
+                    <div className="text-xs font-bold text-slate-800">{copy('Auto-Print Thermal Receipt on Payment', 'ادائیگی پر حرارتی رسید خودکار پرنٹ کریں')}</div>
+                    <div className="text-[11px] text-slate-500">{copy('Automatically dispatches receipt to default printer upon invoice completion', 'بل مکمل ہوتے ہی رسید مقررہ پرنٹر کو بھیجی جائے گی۔')}</div>
                   </div>
                 </label>
 
@@ -1087,8 +1131,8 @@ export const SettingsScreen: React.FC = () => {
                     className="w-4 h-4 text-blue-600 rounded"
                   />
                   <div>
-                    <div className="text-xs font-bold text-slate-800">Kick Cash Drawer on Cash Transactions</div>
-                    <div className="text-[11px] text-slate-500">Sends ESC/POS pulse (pin 2 / 5) through thermal printer RJ11 connector</div>
+                    <div className="text-xs font-bold text-slate-800">{copy('Kick Cash Drawer on Cash Transactions', 'نقد ادائیگی پر کیش دراز کھولیں')}</div>
+                    <div className="text-[11px] text-slate-500">{copy('Sends ESC/POS pulse (pin 2 / 5) through thermal printer RJ11 connector', 'حرارتی پرنٹر کے RJ11 کنیکٹر سے ESC/POS سگنل (پن 2 / 5) بھیجیں۔')}</div>
                   </div>
                 </label>
               </div>
@@ -1101,13 +1145,14 @@ export const SettingsScreen: React.FC = () => {
           <div className="max-w-3xl space-y-4">
             <h3 className="font-extrabold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
               <Percent className="w-4 h-4 text-indigo-600" />
-              <span>Tax Policy & Stock Expiry Windows</span>
+              <span>{copy('Tax Policy & Stock Expiry Windows', 'ٹیکس پالیسی اور اسٹاک کی میعاد')}</span>
             </h3>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Default Sales Tax / VAT %</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Default Sales Tax / VAT %', 'طے شدہ سیلز ٹیکس / وی اے ٹی ٪')}</label>
                 <input
+                  dir="ltr"
                   type="number"
                   min="0"
                   max="100"
@@ -1116,12 +1161,13 @@ export const SettingsScreen: React.FC = () => {
                   onChange={(e) => setSettings({ ...settings, defaultVatPercent: e.target.value })}
                   className="w-full px-3 py-2 text-xs font-mono font-bold border rounded-lg"
                 />
-                <span className="text-[10px] text-slate-400">Standard sales tax rate applied to items without tax exemption</span>
+                <span className="text-[10px] text-slate-400">{copy('Standard sales tax rate applied to items without tax exemption', 'ٹیکس سے مستثنیٰ نہ ہونے والی اشیا پر لاگو معیاری شرح۔')}</span>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Active Filer Tax Discount %</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Active Filer Tax Discount %', 'فعال فائلر کے لیے ٹیکس میں رعایت ٪')}</label>
                 <input
+                  dir="ltr"
                   type="number"
                   min="0"
                   max="100"
@@ -1130,12 +1176,13 @@ export const SettingsScreen: React.FC = () => {
                   onChange={(e) => setSettings({ ...settings, filerDiscountPercent: e.target.value })}
                   className="w-full px-3 py-2 text-xs font-mono font-bold border rounded-lg"
                 />
-                <span className="text-[10px] text-slate-400">Discount or rebate granted to customers verified on FBR Active Taxpayer List</span>
+                <span className="text-[10px] text-slate-400">{copy('Discount or rebate granted to customers verified on FBR Active Taxpayer List', 'ایف بی آر کی فعال ٹیکس دہندگان کی فہرست میں تصدیق شدہ گاہکوں کو رعایت۔')}</span>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Near-Expiry Warning Window (Days Ahead)</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Near-Expiry Warning Window (Days Ahead)', 'میعاد ختم ہونے سے کتنے دن پہلے خبردار کریں')}</label>
                 <input
+                  dir="ltr"
                   type="number"
                   min="7"
                   max="365"
@@ -1143,12 +1190,13 @@ export const SettingsScreen: React.FC = () => {
                   onChange={(e) => setSettings({ ...settings, nearExpiryDays: e.target.value })}
                   className="w-full px-3 py-2 text-xs font-mono font-bold border rounded-lg"
                 />
-                <span className="text-[10px] text-slate-400">Items expiring within this timeframe will trigger dashboard alerts</span>
+                <span className="text-[10px] text-slate-400">{copy('Items expiring within this timeframe will trigger dashboard alerts', 'اس مدت میں جن اشیا کی میعاد ختم ہو گی، ان کا انتباہ ڈیش بورڈ پر دکھایا جائے گا۔')}</span>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Low Stock Warning Threshold (Units)</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Low Stock Warning Threshold (Units)', 'کم اسٹاک کی حد (اکائیاں)')}</label>
                 <input
+                  dir="ltr"
                   type="number"
                   min="1"
                   max="100"
@@ -1156,7 +1204,7 @@ export const SettingsScreen: React.FC = () => {
                   onChange={(e) => setSettings({ ...settings, lowStockThreshold: e.target.value })}
                   className="w-full px-3 py-2 text-xs font-mono font-bold border rounded-lg"
                 />
-                <span className="text-[10px] text-slate-400">Default minimum stock reorder trigger when not specified on product</span>
+                <span className="text-[10px] text-slate-400">{copy('Default minimum stock reorder trigger when not specified on product', 'اگر کسی شے کی الگ حد درج نہ ہو تو دوبارہ آرڈر کرنے کے لیے کم از کم مقدار۔')}</span>
               </div>
             </div>
           </div>
@@ -1168,17 +1216,17 @@ export const SettingsScreen: React.FC = () => {
             <div className="flex items-center justify-between border-b pb-2">
               <h3 className="font-extrabold text-sm text-slate-800 flex items-center gap-2">
                 <Keyboard className="w-4 h-4 text-purple-600" />
-                <span>Keyboard-First POS Shortcuts</span>
+                <span>{copy('Keyboard-First POS Shortcuts', 'پی او ایس کے کی بورڈ شارٹ کٹس')}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => {
                   setShortcuts({ ...KEYBOARD_SHORTCUTS });
-                  showToast('Shortcuts reset to factory defaults', 'info');
+                  showToast(copy('Shortcuts reset to factory defaults', 'اصل شارٹ کٹس بحال ہو گئے۔'), 'info');
                 }}
                 className="text-xs text-blue-600 hover:underline font-bold"
               >
-                Reset to Defaults
+                {copy('Reset to Defaults', 'اصل ترتیبات بحال کریں')}
               </button>
             </div>
 
@@ -1186,22 +1234,22 @@ export const SettingsScreen: React.FC = () => {
               <table className="w-full text-xs">
                 <thead className="bg-slate-50 text-slate-600 font-bold border-b">
                   <tr>
-                    <th className="py-2.5 px-3 text-left">Action</th>
-                    <th className="py-2.5 px-3 text-left">Shortcut Key</th>
-                    <th className="py-2.5 px-3 text-left">Description</th>
+                    <th className="py-2.5 px-3 text-start">{copy('Action', 'کارروائی')}</th>
+                    <th className="py-2.5 px-3 text-start">{copy('Shortcut Key', 'شارٹ کٹ کی')}</th>
+                    <th className="py-2.5 px-3 text-start">{copy('Description', 'تفصیل')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
                   {Object.entries(shortcuts).map(([action, key]) => (
                     <tr key={action} className="hover:bg-slate-50">
-                      <td className="py-2 px-3 font-mono font-bold text-slate-800">{action}</td>
+                      <td className="py-2 px-3 font-mono font-bold text-slate-800">{ur ? shortcutLabelsUr[action] ?? action : action}</td>
                       <td className="py-2 px-3">
-                        <kbd className="px-2 py-1 bg-slate-100 border border-slate-300 rounded font-mono font-bold text-slate-700 text-[11px] shadow-sm">
+                        <kbd dir="ltr" className="px-2 py-1 bg-slate-100 border border-slate-300 rounded font-mono font-bold text-slate-700 text-[11px] shadow-sm">
                           {key}
                         </kbd>
                       </td>
                       <td className="py-2 px-3 text-slate-500">
-                        {action.replace(/_/g, ' ').toLowerCase()}
+                        {ur ? shortcutDescriptionsUr[action] ?? action : action.replace(/_/g, ' ').toLowerCase()}
                       </td>
                     </tr>
                   ))}
@@ -1216,39 +1264,39 @@ export const SettingsScreen: React.FC = () => {
           <div className="max-w-3xl space-y-5">
             <h3 className="font-extrabold text-sm text-slate-800 dark:text-white flex items-center gap-2 border-b pb-2">
               <Palette className="w-4 h-4 text-amber-600" />
-              <span>Appearance Studio — Themes, Glassmorphism &amp; Audio</span>
+              <span>{copy('Appearance Studio — Themes, Glassmorphism & Audio', 'ظاہری انداز — تھیمز، شیشے کے اثرات اور آواز')}</span>
             </h3>
 
             {/* Live Theme Selector: Classic Light / Pro Dark / Cinematic 3D Glass */}
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
-                Active Theme
+                {copy('Active Theme', 'موجودہ تھیم')}
               </label>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {(
                   [
                     {
                       id: 'light',
-                      title: 'Classic Light',
-                      desc: 'High-contrast retail POS daylight theme',
+                      title: copy('Classic Light', 'کلاسیکی روشن'),
+                      desc: copy('High-contrast retail POS daylight theme', 'دن کی روشنی میں فروخت کے لیے زیادہ کنٹراسٹ والی تھیم'),
                       preview: 'from-slate-50 via-blue-50 to-emerald-50 border-slate-300 text-slate-900',
                     },
                     {
                       id: 'dark',
-                      title: 'Pro Dark',
-                      desc: 'Low-glare dark mode for evening shifts',
+                      title: copy('Pro Dark', 'پیشہ ورانہ تاریک'),
+                      desc: copy('Low-glare dark mode for evening shifts', 'شام کی شفٹ کے لیے کم چمک والا تاریک موڈ'),
                       preview: 'from-slate-900 via-slate-800 to-slate-950 border-slate-700 text-white',
                     },
                     {
                       id: 'cinematic',
-                      title: 'Cinematic 3D Glass',
-                      desc: 'Frosted glassmorphism with showroom depth',
+                      title: copy('Cinematic 3D Glass', 'سینماٹک سہ جہتی شیشہ'),
+                      desc: copy('Frosted glassmorphism with showroom depth', 'دھندلے شیشے کا اثر اور شوروم کی گہرائی'),
                       preview: 'from-blue-950 via-indigo-950 to-emerald-950 border-cyan-500/50 text-cyan-100',
                     },
                     {
                       id: 'ultra-cinematic',
-                      title: 'Ultra Cinematic 3D',
-                      desc: '4K luxury showroom + metallic 3D depth',
+                      title: copy('Ultra Cinematic 3D', 'الٹرا سینماٹک سہ جہتی'),
+                      desc: copy('4K luxury showroom + metallic 3D depth', '4K شوروم اور دھاتی سہ جہتی گہرائی'),
                       preview: 'from-emerald-950 via-slate-900 to-amber-950 border-amber-400/60 text-amber-200',
                     },
                   ] as { id: Theme; title: string; desc: string; preview: string }[]
@@ -1261,9 +1309,9 @@ export const SettingsScreen: React.FC = () => {
                       onClick={() => {
                         setUiTheme(tOpt.id);
                         setSettings({ ...settings, theme: tOpt.id });
-                        showToast(`Theme switched to ${tOpt.title}`, 'success');
+                        showToast(copy(`Theme switched to ${tOpt.title}`, `تھیم بدل دی گئی: ${tOpt.title}`), 'success');
                       }}
-                      className={`p-3 rounded-xl border-2 text-left transition cursor-pointer ${
+                      className={`p-3 rounded-xl border-2 text-start transition cursor-pointer ${
                         selected
                           ? 'border-blue-600 ring-2 ring-blue-500/25 shadow-md'
                           : 'border-slate-200 dark:border-slate-700 hover:border-blue-400'
@@ -1286,24 +1334,24 @@ export const SettingsScreen: React.FC = () => {
             <div className="space-y-4 bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-white">
-                  Cinematic 4K Showroom &amp; 3D Glass Controls
+                  {copy('Cinematic 4K Showroom & 3D Glass Controls', 'سینماٹک 4K شوروم اور سہ جہتی شیشے کی ترتیبات')}
                 </span>
                 <button
                   type="button"
                   onClick={() => {
                     resetAppearanceDefaults();
-                    showToast('Appearance Studio reset to cinematic defaults', 'info');
+                    showToast(copy('Appearance Studio reset to cinematic defaults', 'ظاہری انداز کی اصل سینماٹک ترتیبات بحال ہو گئیں۔'), 'info');
                   }}
                   className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
                 >
-                  <RotateCcw className="w-3 h-3" /> Reset Defaults
+                  <RotateCcw className="w-3 h-3" /> {copy('Reset Defaults', 'اصل ترتیبات بحال کریں')}
                 </button>
               </div>
 
               {/* Graphics Performance Quality Mode */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Graphics Performance Mode (Adaptive)
+                  {copy('Graphics Performance Mode (Adaptive)', 'گرافکس کی کارکردگی کا موڈ (خودکار موافقت)')}
                 </label>
                 <div className="grid grid-cols-4 gap-2">
                   {(['low', 'balanced', 'high', 'ultra'] as const).map((q) => (
@@ -1312,7 +1360,7 @@ export const SettingsScreen: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setGraphicsQuality(q);
-                        showToast(`Graphics quality set to ${q.toUpperCase()}`, 'info');
+                        showToast(copy(`Graphics quality set to ${q.toUpperCase()}`, `گرافکس کا معیار: ${graphicsQualityUr[q]}`), 'info');
                       }}
                       className={`py-1.5 px-2 rounded-lg text-xs font-bold uppercase border transition cursor-pointer ${
                         graphicsQuality === q
@@ -1320,7 +1368,7 @@ export const SettingsScreen: React.FC = () => {
                           : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:border-emerald-400'
                       }`}
                     >
-                      {q}
+                      {ur ? graphicsQualityUr[q] : q}
                     </button>
                   ))}
                 </div>
@@ -1330,14 +1378,14 @@ export const SettingsScreen: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Cinematic Background Scene
+                    {copy('Cinematic Background Scene', 'سینماٹک پس منظر')}
                   </label>
                   <div className="grid grid-cols-3 gap-1.5">
                     {(
                       [
-                        { id: 'supermarket', label: '4K Showroom' },
-                        { id: 'midnight', label: 'Midnight Glow' },
-                        { id: 'minimal', label: 'Minimal Slate' },
+                        { id: 'supermarket', label: copy('4K Showroom', '4K شوروم') },
+                        { id: 'midnight', label: copy('Midnight Glow', 'نیم شب کی چمک') },
+                        { id: 'minimal', label: copy('Minimal Slate', 'سادہ سلیٹی پس منظر') },
                       ] as { id: CinematicBgPreset; label: string }[]
                     ).map((bgOpt) => (
                       <button
@@ -1358,16 +1406,16 @@ export const SettingsScreen: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Brand Accent Color
+                    {copy('Brand Accent Color', 'برانڈ کا نمایاں رنگ')}
                   </label>
                   <div className="flex items-center gap-2">
                     {(
                       [
-                        { id: 'emerald', swatch: 'bg-emerald-500', label: 'Emerald' },
-                        { id: 'blue', swatch: 'bg-blue-600', label: 'Blue' },
-                        { id: 'gold', swatch: 'bg-amber-500', label: 'Gold' },
-                        { id: 'cyan', swatch: 'bg-cyan-500', label: 'Cyan' },
-                        { id: 'violet', swatch: 'bg-violet-600', label: 'Violet' },
+                        { id: 'emerald', swatch: 'bg-emerald-500', label: copy('Emerald', 'زمردی') },
+                        { id: 'blue', swatch: 'bg-blue-600', label: copy('Blue', 'نیلا') },
+                        { id: 'gold', swatch: 'bg-amber-500', label: copy('Gold', 'سنہری') },
+                        { id: 'cyan', swatch: 'bg-cyan-500', label: copy('Cyan', 'فیروزی') },
+                        { id: 'violet', swatch: 'bg-violet-600', label: copy('Violet', 'بنفشی') },
                       ] as { id: AccentPreset; swatch: string; label: string }[]
                     ).map((acc) => (
                       <button
@@ -1375,7 +1423,7 @@ export const SettingsScreen: React.FC = () => {
                         type="button"
                         onClick={() => setAccentColor(acc.id)}
                         title={acc.label}
-                        aria-label={`Accent color ${acc.label}`}
+                        aria-label={copy(`Accent color ${acc.label}`, `نمایاں رنگ: ${acc.label}`)}
                         className={`w-8 h-8 rounded-full ${acc.swatch} transition cursor-pointer ${
                           accentColor === acc.id
                             ? 'ring-2 ring-offset-2 ring-slate-900 dark:ring-white dark:ring-offset-slate-900 scale-110'
@@ -1391,7 +1439,7 @@ export const SettingsScreen: React.FC = () => {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-1">
                 <div>
                   <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    <span>BG Brightness</span>
+                    <span>{copy('BG Brightness', 'پس منظر کی چمک')}</span>
                     <span className="font-mono">{Math.round(bgBrightness * 100)}%</span>
                   </div>
                   <input
@@ -1407,7 +1455,7 @@ export const SettingsScreen: React.FC = () => {
 
                 <div>
                   <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    <span>BG Blur</span>
+                    <span>{copy('BG Blur', 'پس منظر کا دھندلا پن')}</span>
                     <span className="font-mono">{bgBlur}px</span>
                   </div>
                   <input
@@ -1423,7 +1471,7 @@ export const SettingsScreen: React.FC = () => {
 
                 <div>
                   <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    <span>Glass Opacity</span>
+                    <span>{copy('Glass Opacity', 'شیشے کی غیر شفافیت')}</span>
                     <span className="font-mono">{Math.round(glassOpacity * 100)}%</span>
                   </div>
                   <input
@@ -1439,7 +1487,7 @@ export const SettingsScreen: React.FC = () => {
 
                 <div>
                   <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    <span>Glass Frost</span>
+                    <span>{copy('Glass Frost', 'شیشے کا دھندلا پن')}</span>
                     <span className="font-mono">{glassBlur}px</span>
                   </div>
                   <input
@@ -1459,10 +1507,10 @@ export const SettingsScreen: React.FC = () => {
                 <label className="flex items-center justify-between gap-2 cursor-pointer">
                   <div>
                     <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                      3D Depth &amp; Specular Reflections
+                      {copy('3D Depth & Specular Reflections', 'سہ جہتی گہرائی اور چمکدار انعکاس')}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Inner metallic edge highlights &amp; realistic elevation shadows
+                      {copy('Inner metallic edge highlights & realistic elevation shadows', 'اندرونی دھاتی کناروں کی چمک اور ابھار کے قدرتی سائے')}
                     </div>
                   </div>
                   <input
@@ -1476,10 +1524,10 @@ export const SettingsScreen: React.FC = () => {
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                      Camera &amp; Motion Speed
+                      {copy('Camera & Motion Speed', 'کیمرے اور حرکت کی رفتار')}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Adaptive GPU performance mode
+                      {copy('Adaptive GPU performance mode', 'گرافکس پروسیسر کی کارکردگی کے مطابق موڈ')}
                     </div>
                   </div>
                   <div className="flex items-center gap-1">
@@ -1494,7 +1542,7 @@ export const SettingsScreen: React.FC = () => {
                             : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600'
                         }`}
                       >
-                        {spd}
+                        {ur ? animationSpeedUr[spd] : spd}
                       </button>
                     ))}
                   </div>
@@ -1504,7 +1552,7 @@ export const SettingsScreen: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Interface Language</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">{copy('Interface Language', 'انٹرفیس کی زبان')}</label>
                 <select
                   value={uiLanguage}
                   onChange={(e) => {
@@ -1514,13 +1562,13 @@ export const SettingsScreen: React.FC = () => {
                   }}
                   className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800"
                 >
-                  <option value="en">English (LTR)</option>
-                  <option value="ur">اردو — Urdu (Jameel Noori Nastaleeq RTL)</option>
+                  <option value="en">{copy('English (LTR)', 'انگریزی (بائیں سے دائیں)')}</option>
+                  <option value="ur">{copy('اردو — Urdu (Jameel Noori Nastaleeq RTL)', 'اردو — جمیل نوری نستعلیق (دائیں سے بائیں)')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Layout Density</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">{copy('Layout Density', 'اسکرین کی ترتیب')}</label>
                 <select
                   value={uiDensity}
                   onChange={(e) => {
@@ -1530,9 +1578,9 @@ export const SettingsScreen: React.FC = () => {
                   }}
                   className="w-full px-3 py-2 text-xs border rounded-lg bg-white dark:bg-slate-800"
                 >
-                  <option value="comfortable">Comfortable (Standard)</option>
-                  <option value="compact">Compact High-Information (Fast Keyboard)</option>
-                  <option value="touch">Touchscreen Friendly (Large Targets)</option>
+                  <option value="comfortable">{copy('Comfortable (Standard)', 'کشادہ (معیاری)')}</option>
+                  <option value="compact">{copy('Compact High-Information (Fast Keyboard)', 'مختصر (زیادہ معلومات اور تیز کی بورڈ استعمال)')}</option>
+                  <option value="touch">{copy('Touchscreen Friendly (Large Targets)', 'ٹچ اسکرین (بڑے بٹن)')}</option>
                 </select>
               </div>
 
@@ -1540,7 +1588,7 @@ export const SettingsScreen: React.FC = () => {
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-bold text-slate-700 flex items-center gap-2">
                     <Volume2 className="w-4 h-4 text-emerald-600" />
-                    <span>Hardware & Audio Feedback</span>
+                    <span>{copy('Hardware & Audio Feedback', 'آلات اور صوتی اشارے')}</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer text-xs font-bold">
                     <input
@@ -1548,13 +1596,13 @@ export const SettingsScreen: React.FC = () => {
                       checked={settings.enableSound === '1'}
                       onChange={(e) => setSettings({ ...settings, enableSound: e.target.checked ? '1' : '0' })}
                     />
-                    <span>Soundpack Active</span>
+                    <span>{copy('Soundpack Active', 'صوتی اشارے فعال ہیں')}</span>
                   </label>
                 </div>
 
                 <div className="flex items-center gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
                   <div className="flex-1">
-                    <div className="text-[11px] font-semibold text-slate-600 mb-1">Master Audio Volume</div>
+                    <div className="text-[11px] font-semibold text-slate-600 mb-1">{copy('Master Audio Volume', 'آواز کی مجموعی سطح')}</div>
                     <input
                       type="range"
                       min="0.1"
@@ -1574,7 +1622,7 @@ export const SettingsScreen: React.FC = () => {
                       className="px-2.5 py-1 text-[11px] font-bold bg-white border rounded hover:bg-slate-100 flex items-center gap-1"
                     >
                       <Play className="w-3 h-3 text-emerald-600" />
-                      <span>Scan Beep</span>
+                      <span>{copy('Scan Beep', 'اسکین کی آواز')}</span>
                     </button>
                     <button
                       type="button"
@@ -1582,7 +1630,7 @@ export const SettingsScreen: React.FC = () => {
                       className="px-2.5 py-1 text-[11px] font-bold bg-white border rounded hover:bg-slate-100 flex items-center gap-1"
                     >
                       <Play className="w-3 h-3 text-blue-600" />
-                      <span>Drawer</span>
+                      <span>{copy('Drawer', 'کیش دراز')}</span>
                     </button>
                     <button
                       type="button"
@@ -1590,7 +1638,7 @@ export const SettingsScreen: React.FC = () => {
                       className="px-2.5 py-1 text-[11px] font-bold bg-white border rounded hover:bg-slate-100 flex items-center gap-1"
                     >
                       <Play className="w-3 h-3 text-rose-600" />
-                      <span>Alert</span>
+                      <span>{copy('Alert', 'انتباہ')}</span>
                     </button>
                   </div>
                 </div>
@@ -1606,9 +1654,9 @@ export const SettingsScreen: React.FC = () => {
               <div>
                 <h3 className="font-extrabold text-sm text-slate-800 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  <span>Automated Backups & Disaster Recovery</span>
+                  <span>{copy('Automated Backups & Disaster Recovery', 'خودکار بیک اپ اور ہنگامی بحالی')}</span>
                 </h3>
-                <p className="text-xs text-slate-500">Atomic SQLite online snapshots with automated safety copies on every restore</p>
+                <p className="text-xs text-slate-500">{copy('Atomic SQLite online snapshots with automated safety copies on every restore', 'چلتے ہوئے SQLite ڈیٹابیس کی محفوظ نقل؛ ہر بحالی سے پہلے خودکار حفاظتی بیک اپ۔')}</p>
               </div>
 
               <div className="flex items-center gap-2">
@@ -1618,7 +1666,7 @@ export const SettingsScreen: React.FC = () => {
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm"
                 >
                   <FileArchive className="w-3.5 h-3.5" />
-                  <span>Full Package ZIP (DB + Files)</span>
+                  <span>{copy('Full Package ZIP (DB + Files)', 'مکمل ZIP پیکج (ڈیٹابیس اور فائلیں)')}</span>
                 </button>
                 <button
                   type="button"
@@ -1626,7 +1674,7 @@ export const SettingsScreen: React.FC = () => {
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Backup Now</span>
+                  <span>{copy('Backup Now', 'ابھی بیک اپ بنائیں')}</span>
                 </button>
               </div>
             </div>
@@ -1634,26 +1682,27 @@ export const SettingsScreen: React.FC = () => {
             {/* Backup Schedule Configuration */}
             <div className="grid grid-cols-2 gap-4 p-4 bg-emerald-50/50 rounded-xl border border-emerald-200">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Automated Schedule Trigger</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Automated Schedule Trigger', 'بیک اپ کا خودکار شیڈول')}</label>
                 <select
                   value={settings.backupSchedule}
                   onChange={(e) => setSettings({ ...settings, backupSchedule: e.target.value })}
                   className="w-full px-3 py-2 text-xs border rounded-lg bg-white"
                 >
-                  <option value="on_close">On Application Close (Recommended)</option>
-                  <option value="daily">Daily at Store Closing (10:00 PM)</option>
-                  <option value="interval_4h">Every 4 Hours During Operation</option>
-                  <option value="manual">Manual Only</option>
+                  <option value="on_close">{copy('On Application Close (Recommended)', 'ایپ بند کرتے وقت (تجویز کردہ)')}</option>
+                  <option value="daily">{copy('Daily at Store Closing (10:00 PM)', 'روزانہ دکان بند ہوتے وقت (رات 10 بجے)')}</option>
+                  <option value="interval_4h">{copy('Every 4 Hours During Operation', 'کام کے دوران ہر 4 گھنٹے بعد')}</option>
+                  <option value="manual">{copy('Manual Only', 'صرف دستی بیک اپ')}</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Secondary USB / Network Target Path (Optional)
+                  {copy('Secondary USB / Network Target Path (Optional)', 'اضافی یو ایس بی / نیٹ ورک فولڈر کا پتا (اختیاری)')}
                 </label>
                 <input
+                  dir="ltr"
                   type="text"
-                  placeholder="e.g. E:\ZiaStore_Backups or \\NAS\Backups"
+                  placeholder={copy('e.g. E:\\ZiaStore_Backups or \\\\NAS\\Backups', 'E:\\ZiaStore_Backups / \\\\NAS\\Backups')}
                   value={settings.backupCustomPath}
                   onChange={(e) => setSettings({ ...settings, backupCustomPath: e.target.value })}
                   className="w-full px-3 py-2 text-xs border rounded-lg font-mono"
@@ -1663,47 +1712,47 @@ export const SettingsScreen: React.FC = () => {
 
             {/* Backup History Table */}
             <div>
-              <div className="text-xs font-bold text-slate-700 mb-2">Available Restorable Snapshots ({backupHistory.length})</div>
+              <div className="text-xs font-bold text-slate-700 mb-2">{copy('Available Restorable Snapshots (', 'بحالی کے لیے دستیاب بیک اپ (')}{backupHistory.length})</div>
               {backupHistory.length === 0 ? (
                 <div className="p-6 text-center text-slate-400 text-xs border border-dashed rounded-lg">
-                  No automated backup snapshots recorded yet. Click "Backup Now" to create your first baseline snapshot.
+                  {copy('No automated backup snapshots recorded yet. Click "Backup Now" to create your first baseline snapshot.', 'ابھی کوئی خودکار بیک اپ نہیں ہے۔ پہلا بیک اپ بنانے کے لیے «ابھی بیک اپ بنائیں» دبائیں۔')}
                 </div>
               ) : (
                 <div className="border border-slate-200 rounded-lg overflow-hidden max-h-64 overflow-y-auto">
-                  <table className="w-full text-xs text-left">
+                  <table className="w-full text-xs text-start">
                     <thead className="bg-slate-50 sticky top-0 text-slate-600 font-bold border-b">
                       <tr>
-                        <th className="py-2 px-3">Date & Time</th>
-                        <th className="py-2 px-3">Trigger Type</th>
-                        <th className="py-2 px-3">File Size</th>
-                        <th className="py-2 px-3">Snapshot File Path</th>
-                        <th className="py-2 px-3 text-right">Action</th>
+                        <th className="py-2 px-3">{copy('Date & Time', 'تاریخ اور وقت')}</th>
+                        <th className="py-2 px-3">{copy('Trigger Type', 'بیک اپ بننے کی وجہ')}</th>
+                        <th className="py-2 px-3">{copy('File Size', 'فائل کا حجم')}</th>
+                        <th className="py-2 px-3">{copy('Snapshot File Path', 'بیک اپ فائل کا پتا')}</th>
+                        <th className="py-2 px-3 text-end">{copy('Action', 'کارروائی')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 font-medium">
                       {backupHistory.map((b) => (
                         <tr key={b.id} className="hover:bg-slate-50">
                           <td className="py-2 px-3 font-mono text-slate-600">
-                            {new Date(b.created_at).toLocaleString()}
+                            <bdi>{new Date(b.created_at).toLocaleString()}</bdi>
                           </td>
                           <td className="py-2 px-3">
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 capitalize">
-                              {b.trigger_type}
+                              {ur ? backupTriggersUr[b.trigger_type] ?? b.trigger_type : b.trigger_type}
                             </span>
                           </td>
                           <td className="py-2 px-3 font-mono text-slate-600">
-                            {b.file_size_bytes ? `${Math.round(b.file_size_bytes / 1024)} KB` : 'N/A'}
+                            {b.file_size_bytes ? `${Math.round(b.file_size_bytes / 1024)} KB` : copy('N/A', 'دستیاب نہیں')}
                           </td>
                           <td className="py-2 px-3 font-mono text-slate-500 text-[11px] truncate max-w-xs">
-                            {b.backup_path}
+                            <bdi dir="ltr">{b.backup_path}</bdi>
                           </td>
-                          <td className="py-2 px-3 text-right">
+                          <td className="py-2 px-3 text-end">
                             <button
                               type="button"
                               onClick={() => handleRestoreBackup(b.backup_path)}
                               className="px-2.5 py-1 text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 rounded transition"
                             >
-                              Restore
+                              {copy('Restore', 'بحال کریں')}
                             </button>
                           </td>
                         </tr>
@@ -1721,34 +1770,34 @@ export const SettingsScreen: React.FC = () => {
           <div className="space-y-4">
             <h3 className="font-extrabold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
               <Database className="w-4 h-4 text-emerald-600" />
-              <span>Database Health Metrics & SQLite Maintenance</span>
+              <span>{copy('Database Health Metrics & SQLite Maintenance', 'ڈیٹابیس کی صحت اور SQLite کی دیکھ بھال')}</span>
             </h3>
 
             {/* Metrics Cards */}
             <div className="grid grid-cols-4 gap-3">
               <div className="p-3 bg-slate-50 border rounded-lg">
-                <div className="text-[11px] text-slate-500 font-semibold">Database File Size</div>
+                <div className="text-[11px] text-slate-500 font-semibold">{copy('Database File Size', 'ڈیٹابیس فائل کا حجم')}</div>
                 <div className="text-base font-extrabold text-slate-800 font-mono mt-0.5">
                   {diagnostics ? `${(diagnostics.dbSizeBytes / (1024 * 1024)).toFixed(2)} MB` : '1.05 MB'}
                 </div>
               </div>
 
               <div className="p-3 bg-slate-50 border rounded-lg">
-                <div className="text-[11px] text-slate-500 font-semibold">WAL Log Size</div>
+                <div className="text-[11px] text-slate-500 font-semibold">{copy('WAL Log Size', 'WAL لاگ کا حجم')}</div>
                 <div className="text-base font-extrabold text-slate-800 font-mono mt-0.5">
                   {diagnostics ? `${Math.round(diagnostics.walSizeBytes / 1024)} KB` : '64 KB'}
                 </div>
               </div>
 
               <div className="p-3 bg-slate-50 border rounded-lg">
-                <div className="text-[11px] text-slate-500 font-semibold">PRAGMA Status</div>
+                <div className="text-[11px] text-slate-500 font-semibold">{copy('PRAGMA Status', 'PRAGMA جانچ کی حالت')}</div>
                 <div className="text-base font-extrabold text-emerald-600 font-mono mt-0.5">
-                  {diagnostics?.integrityStatus || 'OK'}
+                  {ur ? (diagnostics?.integrityStatus && diagnostics.integrityStatus !== 'ok' ? 'خرابی' : 'درست') : diagnostics?.integrityStatus || 'OK'}
                 </div>
               </div>
 
               <div className="p-3 bg-slate-50 border rounded-lg">
-                <div className="text-[11px] text-slate-500 font-semibold">Page Size / Count</div>
+                <div className="text-[11px] text-slate-500 font-semibold">{copy('Page Size / Count', 'صفحے کا حجم / تعداد')}</div>
                 <div className="text-base font-extrabold text-slate-800 font-mono mt-0.5">
                   {diagnostics ? `${diagnostics.pageSizeBytes} B / ${diagnostics.pageCount}` : '4096 B / 256'}
                 </div>
@@ -1758,11 +1807,11 @@ export const SettingsScreen: React.FC = () => {
             {/* Entity Counts Table */}
             {diagnostics?.tableCounts && (
               <div className="border rounded-lg p-3 bg-white">
-                <div className="text-xs font-bold text-slate-700 mb-2">Record Counts by Entity</div>
+                <div className="text-xs font-bold text-slate-700 mb-2">{copy('Record Counts by Entity', 'ہر قسم کے ریکارڈز کی تعداد')}</div>
                 <div className="grid grid-cols-5 gap-2 text-xs">
                   {Object.entries(diagnostics.tableCounts).map(([tbl, count]) => (
                     <div key={tbl} className="p-2 bg-slate-50 rounded border text-center">
-                      <div className="text-slate-500 uppercase text-[10px] font-bold">{tbl.replace(/_/g, ' ')}</div>
+                      <div className="text-slate-500 uppercase text-[10px] font-bold">{ur ? entityLabelsUr[tbl] ?? tbl : tbl.replace(/_/g, ' ')}</div>
                       <div className="text-sm font-extrabold text-slate-800 font-mono">{Number(count)}</div>
                     </div>
                   ))}
@@ -1779,7 +1828,7 @@ export const SettingsScreen: React.FC = () => {
                 className="flex items-center justify-center gap-2 px-4 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs transition"
               >
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>Run PRAGMA Integrity Check</span>
+                <span>{copy('Run PRAGMA Integrity Check', 'PRAGMA سے ڈیٹابیس کی جانچ کریں')}</span>
               </button>
 
               <button
@@ -1789,7 +1838,7 @@ export const SettingsScreen: React.FC = () => {
                 className="flex items-center justify-center gap-2 px-4 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs transition"
               >
                 <HardDrive className="w-4 h-4 text-blue-600" />
-                <span>Run VACUUM (Compact DB)</span>
+                <span>{copy('Run VACUUM (Compact DB)', 'VACUUM چلائیں (ڈیٹابیس کا حجم کم کریں)')}</span>
               </button>
 
               <button
@@ -1799,7 +1848,7 @@ export const SettingsScreen: React.FC = () => {
                 className="flex items-center justify-center gap-2 px-4 py-2.5 border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-lg text-xs transition"
               >
                 <RefreshCw className="w-4 h-4 text-purple-600" />
-                <span>Run REINDEX (Rebuild Search)</span>
+                <span>{copy('Run REINDEX (Rebuild Search)', 'REINDEX چلائیں (تلاش کے اشاریے دوبارہ بنائیں)')}</span>
               </button>
             </div>
 
@@ -1810,7 +1859,7 @@ export const SettingsScreen: React.FC = () => {
                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-lg transition"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Re-Seed Initial Demo Catalog</span>
+                <span>{copy('Re-Seed Initial Demo Catalog', 'ابتدائی نمونہ ڈیٹا دوبارہ بحال کریں')}</span>
               </button>
             </div>
           </div>
@@ -1821,11 +1870,11 @@ export const SettingsScreen: React.FC = () => {
           <div className="max-w-3xl space-y-4">
             <h3 className="font-extrabold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
               <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-              <span>Old-Software Data Migration Wizard</span>
+              <span>{copy('Old-Software Data Migration Wizard', 'پرانے سافٹ ویئر سے ڈیٹا درآمد کریں')}</span>
             </h3>
 
             <div className="flex items-center gap-3">
-              <label className="text-xs font-bold text-slate-700">Import Entity Target:</label>
+              <label className="text-xs font-bold text-slate-700">{copy('Import Entity Target:', 'درآمد کے لیے ڈیٹا کی قسم:')}</label>
               <div className="flex rounded-lg border border-slate-300 overflow-hidden text-xs">
                 <button
                   type="button"
@@ -1837,7 +1886,7 @@ export const SettingsScreen: React.FC = () => {
                     importType === 'products' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700'
                   }`}
                 >
-                  Products Catalog (SKU, Name, Cost, Price, Stock)
+                  {copy('Products Catalog (SKU, Name, Cost, Price, Stock)', 'مصنوعات کی فہرست (SKU، نام، لاگت، قیمت اور اسٹاک)')}
                 </button>
                 <button
                   type="button"
@@ -1849,14 +1898,14 @@ export const SettingsScreen: React.FC = () => {
                     importType === 'customers' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700'
                   }`}
                 >
-                  Customers & Udhar Opening Balances
+                  {copy('Customers & Udhar Opening Balances', 'گاہک اور ادھار کے ابتدائی بقایاجات')}
                 </button>
               </div>
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-bold text-slate-700">Paste CSV Text Data</label>
+                <label className="block text-xs font-bold text-slate-700">{copy('Paste CSV Text Data', 'CSV متن چسپاں کریں')}</label>
                 <button
                   type="button"
                   onClick={() => {
@@ -1877,14 +1926,15 @@ export const SettingsScreen: React.FC = () => {
                   }}
                   className="text-[11px] text-blue-600 font-bold hover:underline"
                 >
-                  Load Sample CSV Template
+                  {copy('Load Sample CSV Template', 'نمونہ CSV ٹیمپلیٹ لوڈ کریں')}
                 </button>
               </div>
               <textarea
+                dir="ltr"
                 rows={6}
                 value={csvRawText}
                 onChange={(e) => setCsvRawText(e.target.value)}
-                placeholder="Paste CSV rows here with header row..."
+                placeholder={copy('Paste CSV rows here with header row...', 'عنوانی قطار سمیت CSV کی قطاریں یہاں چسپاں کریں…')}
                 className="w-full px-3 py-2 text-xs font-mono border rounded-lg"
               />
             </div>
@@ -1895,7 +1945,7 @@ export const SettingsScreen: React.FC = () => {
                 onClick={handleParseCsv}
                 className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg transition"
               >
-                Parse & Validate CSV
+                {copy('Parse & Validate CSV', 'CSV پڑھیں اور جانچیں')}
               </button>
 
               {parsedImportRows.length > 0 && (
@@ -1906,7 +1956,7 @@ export const SettingsScreen: React.FC = () => {
                   className="flex items-center gap-1.5 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-lg shadow-sm transition"
                 >
                   <Upload className="w-4 h-4" />
-                  <span>{isImporting ? 'Importing Batch...' : `Import ${parsedImportRows.length} Rows Into Database`}</span>
+                  <span>{isImporting ? copy('Importing Batch...', 'ریکارڈز درآمد ہو رہے ہیں…') : copy(`Import ${parsedImportRows.length} Rows Into Database`, `${parsedImportRows.length} قطاریں ڈیٹابیس میں درآمد کریں`)}</span>
                 </button>
               )}
             </div>
@@ -1915,15 +1965,15 @@ export const SettingsScreen: React.FC = () => {
             {parsedImportRows.length > 0 && (
               <div className="mt-4 border rounded-lg overflow-hidden">
                 <div className="bg-slate-50 p-2 text-xs font-bold text-slate-700 border-b">
-                  Preview of Parsed Records ({parsedImportRows.length})
+                  {copy('Preview of Parsed Records (', 'پڑھے گئے ریکارڈز کا پیش منظر (')}{parsedImportRows.length})
                 </div>
                 <div className="max-h-48 overflow-y-auto">
-                  <table className="w-full text-xs text-left">
+                  <table className="w-full text-xs text-start">
                     <thead className="bg-slate-100 text-slate-600 font-semibold border-b">
                       <tr>
                         {Object.keys(parsedImportRows[0]).map((key) => (
                           <th key={key} className="py-1.5 px-2 uppercase text-[10px]">
-                            {key}
+                            {ur ? importHeadersUr[key] ?? key : key}
                           </th>
                         ))}
                       </tr>
@@ -1933,7 +1983,7 @@ export const SettingsScreen: React.FC = () => {
                         <tr key={idx}>
                           {Object.values(r).map((val: any, cIdx) => (
                             <td key={cIdx} className="py-1.5 px-2">
-                              {String(val)}
+                              <bdi>{String(val)}</bdi>
                             </td>
                           ))}
                         </tr>
@@ -1951,7 +2001,7 @@ export const SettingsScreen: React.FC = () => {
           <div className="max-w-3xl space-y-4">
             <h3 className="font-extrabold text-sm text-slate-800 flex items-center gap-2 border-b pb-2">
               <Network className="w-4 h-4 text-blue-600" />
-              <span>Local Area Network Multi-Terminal Tills</span>
+              <span>{copy('Local Area Network Multi-Terminal Tills', 'مقامی نیٹ ورک پر متعدد کیشیئر ٹرمینلز')}</span>
             </h3>
 
             <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
@@ -1966,10 +2016,10 @@ export const SettingsScreen: React.FC = () => {
                 />
                 <div>
                   <div className="text-xs font-bold text-blue-900">
-                    Enable Multi-Terminal Station Synchronization
+                    {copy('Enable Multi-Terminal Station Synchronization', 'متعدد اسٹیشنز کا ڈیٹا ہم وقت کریں')}
                   </div>
                   <div className="text-[11px] text-blue-800 mt-0.5 leading-relaxed">
-                    Allows secondary cashier stations in the same shop/LAN to connect to this machine's SQLite database via internal WebSocket / REST sync.
+                    {copy('Allows secondary cashier stations in the same shop/LAN to connect to this machine\'s SQLite database via internal WebSocket / REST sync.', 'اسی دکان یا نیٹ ورک کے دوسرے کیشیئر اسٹیشن WebSocket / REST کے ذریعے اس کمپیوٹر کے SQLite ڈیٹابیس سے منسلک ہو سکتے ہیں۔')}
                   </div>
                 </div>
               </label>
@@ -1978,20 +2028,21 @@ export const SettingsScreen: React.FC = () => {
             {settings.lanMultiTerminalEnabled === '1' && (
               <div className="grid grid-cols-2 gap-4 p-4 border rounded-xl">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Station Role</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{copy('Station Role', 'اسٹیشن کا کردار')}</label>
                   <select
                     value={settings.lanStationRole}
                     onChange={(e) => setSettings({ ...settings, lanStationRole: e.target.value })}
                     className="w-full px-3 py-2 text-xs border rounded-lg bg-white"
                   >
-                    <option value="server">Primary Host (Master Database Station)</option>
-                    <option value="client">Satellite Till (Connects to Host IP)</option>
+                    <option value="server">{copy('Primary Host (Master Database Station)', 'مرکزی میزبان (بنیادی ڈیٹابیس اسٹیشن)')}</option>
+                    <option value="client">{copy('Satellite Till (Connects to Host IP)', 'ثانوی کیش کاؤنٹر (میزبان کے آئی پی سے منسلک)')}</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">LAN Service Port</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{copy('LAN Service Port', 'مقامی نیٹ ورک سروس کی پورٹ')}</label>
                   <input
+                    dir="ltr"
                     type="text"
                     value={settings.lanServerPort}
                     onChange={(e) => setSettings({ ...settings, lanServerPort: e.target.value })}
@@ -2007,10 +2058,10 @@ export const SettingsScreen: React.FC = () => {
                 <div>
                   <h4 className="font-extrabold text-sm text-slate-800 dark:text-white flex items-center gap-2">
                     <Database className="w-4 h-4 text-emerald-600" />
-                    <span>Supabase Cloud Sync (Offline-First PostgreSQL)</span>
+                    <span>{copy('Supabase Cloud Sync (Offline-First PostgreSQL)', 'Supabase کلاؤڈ سنک (آف لائن کو ترجیح دینے والا PostgreSQL)')}</span>
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    SQLite runs locally 100% offline. Configure your Supabase Project URL and public Anon Key to sync queued outbox events when online.
+                    {copy('SQLite runs locally 100% offline. Configure your Supabase Project URL and public Anon Key to sync queued outbox events when online.', 'SQLite مکمل آف لائن چلتا ہے۔ آن لائن ہونے پر زیر التوا ریکارڈز ہم وقت کرنے کے لیے Supabase پروجیکٹ کا URL اور عوامی Anon کلید درج کریں۔')}
                   </p>
                 </div>
               </div>
@@ -2018,9 +2069,10 @@ export const SettingsScreen: React.FC = () => {
               <div className="grid grid-cols-2 gap-3 p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50">
                 <div className="col-span-2">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Supabase Project URL
+                    {copy('Supabase Project URL', 'Supabase پروجیکٹ کا URL')}
                   </label>
                   <input
+                    dir="ltr"
                     type="text"
                     value={settings.supabaseUrl || ''}
                     onChange={(e) => setSettings({ ...settings, supabaseUrl: e.target.value })}
@@ -2030,9 +2082,10 @@ export const SettingsScreen: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Supabase Anon Public Key (Never use service_role)
+                    {copy('Supabase Anon Public Key (Never use service_role)', 'Supabase کی عوامی Anon کلید (service_role استعمال نہ کریں)')}
                   </label>
                   <input
+                    dir="ltr"
                     type="password"
                     value={settings.supabaseAnonKey || ''}
                     onChange={(e) => setSettings({ ...settings, supabaseAnonKey: e.target.value })}
@@ -2042,9 +2095,10 @@ export const SettingsScreen: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    Branch ID
+                    {copy('Branch ID', 'شاخ کا شناختی کوڈ')}
                   </label>
                   <input
+                    dir="ltr"
                     type="text"
                     value={settings.branchId || 'BR-01'}
                     onChange={(e) => setSettings({ ...settings, branchId: e.target.value })}
@@ -2053,7 +2107,7 @@ export const SettingsScreen: React.FC = () => {
                   />
                 </div>
                 <div className="col-span-2 text-[11px] text-slate-600 dark:text-slate-400">
-                  Apply <code className="font-mono font-bold">electron/sync/supabase_schema.sql</code> to your Supabase project to enable <code className="font-mono">sync_events</code> with Row Level Security (RLS).
+                  {copy('Apply ', 'اپنے Supabase پروجیکٹ پر ')}<code dir="ltr" className="font-mono font-bold">electron/sync/supabase_schema.sql</code>{copy(' to your Supabase project to enable ', ' لاگو کریں تاکہ ')}<code dir="ltr" className="font-mono">sync_events</code>{copy(' with Row Level Security (RLS).', ' قطار کی سطح کے تحفظ (RLS) کے ساتھ فعال ہو جائے۔')}
                 </div>
               </div>
             </div>

@@ -1158,8 +1158,8 @@ export const appApi = {
         date: targetDate,
         status,
         notes: notes || '',
-        clockIn: clockIn || (status === 'present' ? '09:00 AM' : status === 'late' ? '09:45 AM' : '—'),
-        clockOut: clockOut || (status === 'present' || status === 'late' ? '06:00 PM' : '—'),
+        clockIn: clockIn || null,
+        clockOut: clockOut || null,
         updatedAt: new Date().toISOString(),
       };
 
@@ -1484,14 +1484,7 @@ export const appApi = {
       if ((window as any).api?.auth?.getLoginUsers) {
         return (window as any).api.auth.getLoginUsers();
       }
-      return {
-        ok: true,
-        data: [
-          { id: 1, name: 'Zia Admin', roleName: 'Admin', username: 'admin' },
-          { id: 2, name: 'Asad Manager', roleName: 'Manager', username: 'manager' },
-          { id: 3, name: 'Tariq Cashier', roleName: 'Cashier', username: 'cashier' },
-        ],
-      };
+      return { ok: false, error: 'Authentication service is unavailable' };
     },
 
     async loginPin(pin: string, userId?: number): Promise<{ success: boolean; session?: any; error?: string }> {
@@ -1502,19 +1495,7 @@ export const appApi = {
         }
         return { success: false, error: res.error || 'Authentication failed' };
       }
-      const defaultPins: Record<number, string> = { 1: '1234', 2: '2233', 3: '5566' };
-      if (userId && defaultPins[userId] === pin) {
-        return {
-          success: true,
-          session: {
-            userId,
-            name: userId === 1 ? 'Zia Admin' : userId === 2 ? 'Asad Manager' : 'Tariq Cashier',
-            roleName: userId === 1 ? 'Admin' : userId === 2 ? 'Manager' : 'Cashier',
-            token: 'mock-token-' + Date.now(),
-          },
-        };
-      }
-      return { success: false, error: 'Incorrect PIN' };
+      return { success: false, error: 'Authentication service is unavailable' };
     },
 
     async loginPassword(username: string, password: string): Promise<{ success: boolean; session?: any; error?: string }> {
@@ -1525,13 +1506,7 @@ export const appApi = {
         }
         return { success: false, error: res.error || 'Invalid credentials' };
       }
-      if (username.toLowerCase() === 'admin' && (password === 'admin' || password === '1234')) {
-        return {
-          success: true,
-          session: { userId: 1, name: 'Zia Admin', roleName: 'Admin', token: 'mock-token-' + Date.now() },
-        };
-      }
-      return { success: false, error: 'Invalid username or password' };
+      return { success: false, error: 'Authentication service is unavailable' };
     },
 
     async logout(token?: string): Promise<boolean> {
@@ -1546,7 +1521,7 @@ export const appApi = {
         const res = await (window as any).api.auth.verifyManagerPin(pin);
         return res.ok && res.data ? res.data : { verified: false, error: res.error || 'Verification failed' };
       }
-      return pin === '1234' || pin === '2233' ? { verified: true, managerName: 'Manager' } : { verified: false, error: 'Invalid PIN' };
+      return { verified: false, error: 'Authentication service is unavailable' };
     },
   },
 

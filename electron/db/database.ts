@@ -4,6 +4,7 @@ import fs from 'fs';
 import { app } from 'electron';
 import log from 'electron-log';
 import { createDatabaseBackup } from '../backup/backupService';
+import { seedDemoData } from './seed';
 
 export interface PreparedStatement {
   all(...params: any[]): any[];
@@ -64,6 +65,7 @@ export async function initDatabase(): Promise<SqlDatabase> {
 
   // Safely preserve & migrate existing pos_database.sqlite into data/zia_store.sqlite
   migrateLegacyDatabaseIfNeeded(dbPath);
+  const isFreshDatabase = !fs.existsSync(dbPath);
 
   // Use better-sqlite3 (native, main-process only)
   // In Electron context this always works. In pure Node (tests), also works.
@@ -109,7 +111,7 @@ export async function initDatabase(): Promise<SqlDatabase> {
     "SELECT 1 FROM sqlite_master WHERE type='table' AND name='_migrations'"
   ).get() as any);
 
-  if (hasMigrationsTable || fs.existsSync(dbPath)) {
+  if (hasMigrationsTable || !isFreshDatabase) {
     createDatabaseBackup(dbPath, 'pre-migration', db);
   }
 
@@ -118,9 +120,8 @@ export async function initDatabase(): Promise<SqlDatabase> {
   // Only seed an empty brand-new database; NEVER overwrite or reseed existing business data
   const productCount = (db.prepare('SELECT COUNT(*) as count FROM products WHERE deleted_at IS NULL').get() as { count: number })?.count ?? 0;
   const invoiceCount = (db.prepare('SELECT COUNT(*) as count FROM invoices').get() as { count: number })?.count ?? 0;
-  if (productCount === 0 && invoiceCount === 0) {
+  if (isFreshDatabase && productCount === 0 && invoiceCount === 0) {
     log.info('[DB] Empty database detected — initializing starter catalog...');
-    const { seedDemoData } = require('./seed');
     seedDemoData(db);
   }
 
@@ -163,15 +164,22 @@ function runMigrations(db: SqlDatabase, _dbPath: string) {
 
   // Ensure critical tables exist across all existing database schemas
   db.exec(`
+    CREATE TABLE IF NOT EXISTS invoice_requests (
+      request_id TEXT PRIMARY KEY,
+      payload_hash TEXT NOT NULL,
+      invoice_id INTEGER NOT NULL,
+      invoice_no INTEGER NOT NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
     CREATE TABLE IF NOT EXISTS cash_registers (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL DEFAULT 'Counter 01',
       branch_id INTEGER DEFAULT 1,
+      terminal_id TEXT UNIQUE,
       is_active INTEGER DEFAULT 1,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
-
-    INSERT OR IGNORE INTO cash_registers (id, name) VALUES (1, 'Counter 01');
 
     CREATE TABLE IF NOT EXISTS register_sessions (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -234,6 +242,11 @@ function runMigrations(db: SqlDatabase, _dbPath: string) {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
   `);
+
+  // CREATE TABLE IF NOT EXISTS cannot add the column needed by migration 005
+  // to registers from an older or interrupted startup. Leave existing rows as-is.
+  safeAddColumn('cash_registers', 'terminal_id', 'TEXT');
+  db.exec("INSERT OR IGNORE INTO cash_registers (id, name, terminal_id) VALUES (1, 'Counter 01', 'POS-001')");
 
   // Migrate legacy data from shifts to register_sessions if needed
   try {

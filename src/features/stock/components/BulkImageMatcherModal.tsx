@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { appApi } from '../../../shared/api';
 import { ProductImage3D } from '../../../shared/ui/ProductImage3D';
+import { useModalEscape } from '../../../shared/lib/modalStack';
+import { useStockLocale } from '../stockLocale';
 
 interface MissingProductRow {
   id: number;
@@ -45,6 +47,7 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
   onClose,
   onUpdated,
 }) => {
+  const { dir, copy, label, isolate } = useStockLocale();
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState<{
     total: number;
@@ -70,6 +73,8 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
       setLoading(false);
     }
   }, []);
+
+  useModalEscape(isOpen && !bulkRunning, onClose);
 
   useEffect(() => {
     if (isOpen) {
@@ -148,6 +153,7 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
 
   return (
     <div
+      dir={dir}
       className="fixed inset-0 z-[9990] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={() => !bulkRunning && onClose()}
     >
@@ -163,10 +169,10 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                Complete Missing Product Images
+                {label("Complete Missing Product Images", "مصنوعات کی گم شدہ تصاویر مکمل کریں")}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Verified matching (Open Food Facts & Wikimedia Commons) · Local offline storage in{' '}
+                {label("Verified matching (Open Food Facts & Wikimedia Commons) · Local offline storage in", `تصدیق شدہ تصاویر (${isolate('Open Food Facts & Wikimedia Commons')}) · آف لائن ذخیرہ:`)}{' '}
                 <code className="font-mono text-emerald-600 dark:text-emerald-400">data/images/products/</code>
               </p>
             </div>
@@ -185,13 +191,13 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
         <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-4 text-xs">
             <span className="font-bold text-slate-700 dark:text-slate-300">
-              Total Products: <strong className="font-mono">{summary.total}</strong>
+              {label("Total Products:", "کل مصنوعات:")} <strong className="font-mono">{summary.total}</strong>
             </span>
             <span className="font-bold text-emerald-700 dark:text-emerald-400">
-              With Images: <strong className="font-mono">{summary.withImages}</strong>
+              {label("With Images:", "تصویر کے ساتھ:")} <strong className="font-mono">{summary.withImages}</strong>
             </span>
             <span className="font-bold text-amber-700 dark:text-amber-400">
-              Missing: <strong className="font-mono">{summary.missingCount}</strong>
+              {label("Missing:", "تصویر کے بغیر:")} <strong className="font-mono">{summary.missingCount}</strong>
             </span>
           </div>
 
@@ -203,7 +209,7 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
               className="px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              Re-Scan
+              {label("Re-Scan", "دوبارہ جانچیں")}
             </button>
             <button
               type="button"
@@ -214,12 +220,12 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
               {bulkRunning ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Matching {progress.current} / {progress.total}...
+                  {label("Matching", "تصاویر ملائی جا رہی ہیں")} {progress.current} / {progress.total}...
                 </>
               ) : (
                 <>
                   <Sparkles className="w-3.5 h-3.5" />
-                  Auto-Match Missing Images
+                  {label("Auto-Match Missing Images", "گم شدہ تصاویر خود تلاش کریں")}
                 </>
               )}
             </button>
@@ -241,14 +247,14 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
           {loading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-2 text-slate-500">
               <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
-              <span className="text-xs font-bold">Auditing product images in SQLite & disk...</span>
+              <span className="text-xs font-bold">{label("Auditing product images in SQLite & disk...", `مصنوعات کی تصاویر ${isolate('SQLite')} اور ڈسک پر جانچی جا رہی ہیں…`)}</span>
             </div>
           ) : summary.missingProducts.length === 0 ? (
             <div className="py-16 flex flex-col items-center justify-center gap-2 text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="w-12 h-12" />
-              <h3 className="text-base font-extrabold">100% Product Image Coverage!</h3>
+              <h3 className="text-base font-extrabold">{label("100% Product Image Coverage!", "تمام مصنوعات کی تصاویر موجود ہیں!")}</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Every active product has a verified local image stored in <code className="font-mono">data/images/products/</code>.
+                {label("Every active product has a verified local image stored in", "ہر فعال مصنوعات کی تصدیق شدہ تصویر یہاں موجود ہے:")} <code className="font-mono">data/images/products/</code>.
               </p>
             </div>
           ) : (
@@ -275,8 +281,8 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
                           </div>
                         )}
                         <div className="flex items-center gap-2 text-[11px] text-slate-500 font-mono">
-                          <span>SKU: {p.sku}</span>
-                          {p.barcode && <span>· Barcode: {p.barcode}</span>}
+                          <span>{label("SKU:", "SKU:")} {p.sku}</span>
+                          {p.barcode && <span>{label("· Barcode:", "· بارکوڈ:")} {p.barcode}</span>}
                           {p.categoryName && <span className="font-sans">· {p.categoryName}</span>}
                         </div>
                       </div>
@@ -285,7 +291,7 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
                     <div className="flex items-center gap-2 shrink-0">
                       {status === 'saved' ? (
                         <span className="px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Saved Locally
+                          <CheckCircle2 className="w-3.5 h-3.5" /> {label("Saved Locally", "مقامی طور پر محفوظ")}
                         </span>
                       ) : (
                         <>
@@ -300,12 +306,12 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
                             ) : (
                               <Search className="w-3.5 h-3.5" />
                             )}
-                            Find Verified Photo
+                            {label("Find Verified Photo", "تصدیق شدہ تصویر تلاش کریں")}
                           </button>
 
                           <label className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 hover:bg-slate-200 cursor-pointer flex items-center gap-1.5">
                             <Upload className="w-3.5 h-3.5" />
-                            Upload
+                            {label("Upload", "اپ لوڈ کریں")}
                             <input
                               type="file"
                               accept="image/*"
@@ -330,7 +336,7 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
                           key={idx}
                           type="button"
                           onClick={() => approveCandidate(p, cand)}
-                          className="group p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-emerald-500 bg-white dark:bg-slate-900 flex flex-col items-center gap-1.5 text-left transition"
+                          className="group p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-emerald-500 bg-white dark:bg-slate-900 flex flex-col items-center gap-1.5 text-start transition"
                         >
                           <img
                             src={cand.thumbUrl}
@@ -356,7 +362,7 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
                     <div className="flex items-center gap-2 text-xs text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 rounded-lg border border-amber-200 dark:border-amber-800/50">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                       <span>
-                        No verified match found automatically — please click <strong>Upload</strong> to add an authentic photo manually.
+                        {label("No verified match found automatically — please click", "خودکار تلاش میں کوئی تصدیق شدہ تصویر نہیں ملی۔")} <strong>{label("Upload", "تصویر اپ لوڈ کریں")}</strong> {label("to add an authentic photo manually.", "کو منتخب کرکے اصل تصویر شامل کریں۔")}
                       </span>
                     </div>
                   )}
@@ -370,7 +376,7 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
         <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-950/60">
           <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
             <ImageIcon className="w-3.5 h-3.5" />
-            <span>All approved photos are SHA-256 deduplicated and stored locally for 100% offline POS operation.</span>
+            <span>{label("All approved photos are SHA-256 deduplicated and stored locally for 100% offline POS operation.", `منظور شدہ تصاویر ${isolate('SHA-256')} سے جانچی جاتی ہیں اور مقامی طور پر محفوظ ہوتی ہیں تاکہ فروخت آف لائن جاری رہے۔`)}</span>
           </div>
           <button
             type="button"
@@ -378,7 +384,7 @@ export const BulkImageMatcherModal: React.FC<BulkImageMatcherModalProps> = ({
             onClick={onClose}
             className="px-4 py-1.5 rounded-lg text-xs font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90"
           >
-            Done
+            {label("Done", "مکمل")}
           </button>
         </div>
       </div>

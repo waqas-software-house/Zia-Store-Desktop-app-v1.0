@@ -57,6 +57,7 @@ import { usePosStore } from '../../features/pos/posStore';
 import { useToast } from '../../shared/ui/Toast';
 import { appApi } from '../../shared/api';
 import { clsx } from 'clsx';
+import { getDesktopMenuPlacement } from './desktopMenuPlacement';
 
 export interface DesktopMenuBarProps {
   activeNav?: string;
@@ -105,7 +106,7 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = ({
   const [openSubmenuId, setOpenSubmenuId] = useState<string | null>(null);
   const [focusedItemIdx, setFocusedItemIdx] = useState<number>(-1);
   const [menuAnchorLeft, setMenuAnchorLeft] = useState<number>(8);
-  const [flipSubmenuLeft, setFlipSubmenuLeft] = useState<boolean>(false);
+  const [submenuLeft, setSubmenuLeft] = useState<boolean>(false);
   const barRef = useRef<HTMLDivElement>(null);
 
   const roleLower = (roleName || '').toLowerCase();
@@ -119,7 +120,7 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = ({
     } else if (cmd === 'reload') {
       window.location.reload();
     } else if (cmd === 'about') {
-      showToast('ZIA STORE MALAKAND — Enterprise POS & ERP • Powered by WAQAS SOFTWARE HOUSE', 'info');
+      showToast(ur ? 'ضیاء اسٹور مالاکنڈ — کاروباری فروخت اور انتظام کا نظام • وقاص سافٹ ویئر ہاؤس' : 'ZIA STORE MALAKAND — Enterprise POS & ERP • Powered by WAQAS SOFTWARE HOUSE', 'info');
     }
   };
 
@@ -134,11 +135,9 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = ({
   };
 
   const openMenuAt = (menuId: string, btnEl: HTMLElement) => {
-    const rect = btnEl.getBoundingClientRect();
-    const dropdownWidth = 264;
-    const clampedLeft = Math.max(8, Math.min(rect.left, window.innerWidth - dropdownWidth - 8));
-    setMenuAnchorLeft(clampedLeft);
-    setFlipSubmenuLeft(clampedLeft + dropdownWidth + 220 > window.innerWidth);
+    const placement = getDesktopMenuPlacement(btnEl.getBoundingClientRect(), window.innerWidth, ur);
+    setMenuAnchorLeft(placement.left);
+    setSubmenuLeft(placement.submenuLeft);
     setOpenMenuId(menuId);
     setOpenSubmenuId(null);
     setFocusedItemIdx(0);
@@ -200,11 +199,11 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = ({
                     ? ur
                       ? 'بیک اپ کامیابی سے بن گیا'
                       : 'Database backup created!'
-                    : res.error || 'Backup failed',
+                    : ur ? 'بیک اپ نہیں بن سکا' : res.error || 'Backup failed',
                   res.ok ? 'success' : 'error'
                 );
               } catch {
-                showToast('Backup error', 'error');
+                showToast(ur ? 'بیک اپ بنانے میں خرابی' : 'Backup error', 'error');
               }
             },
           },
@@ -356,7 +355,7 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = ({
               {
                 id: 'lang-en',
                 labelEn: 'English (LTR)',
-                labelUr: 'انگریزی (LTR)',
+                labelUr: 'انگریزی (بائیں سے دائیں)',
                 checked: language === 'en',
                 onClick: () => setLanguage('en'),
               },
@@ -685,10 +684,14 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = ({
             icon: Cloud,
             onClick: async () => {
               try {
-                await appApi.sync.trigger();
+                const res = await appApi.sync.trigger();
+                if (!res.ok) {
+                  showToast(ur ? 'سنک ناکام ہو گیا' : res.error || 'Sync failed', 'error');
+                  return;
+                }
                 showToast(ur ? 'کلاؤڈ سنک شروع ہو گیا' : 'Cloud sync triggered', 'success');
               } catch {
-                showToast('Sync failed', 'error');
+                showToast(ur ? 'سنک ناکام ہو گیا' : 'Sync failed', 'error');
               }
             },
           },
@@ -875,7 +878,7 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = ({
                   role="menu"
                   className={clsx(
                     'fixed mt-1 w-[264px] py-1.5 rounded-xl bg-white/95 dark:bg-slate-900/90 backdrop-blur-2xl border border-slate-200/90 dark:border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_20px_50px_-12px_rgba(0,0,0,0.65)] z-[100] animate-menu-drop',
-                    ur ? 'text-right' : 'text-left'
+                    'text-start'
                   )}
                   style={{
                     top: barRef.current ? barRef.current.getBoundingClientRect().bottom : 32,
@@ -972,7 +975,7 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = ({
                               </span>
                             )}
                             {hasSub &&
-                              (ur || flipSubmenuLeft ? (
+                              (submenuLeft ? (
                                 <ChevronLeft className="w-3.5 h-3.5 opacity-80" />
                               ) : (
                                 <ChevronRight className="w-3.5 h-3.5 opacity-80" />
@@ -985,8 +988,8 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = ({
                           <div
                             role="menu"
                             className={clsx(
-                              'absolute top-0 min-w-[220px] py-1.5 px-1 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/90 dark:border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_20px_50px_-12px_rgba(0,0,0,0.65)] z-[110] animate-menu-drop',
-                              ur || flipSubmenuLeft ? 'right-full me-1' : 'left-full ms-1'
+                              'absolute top-0 w-[220px] py-1.5 px-1 rounded-xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border border-slate-200/90 dark:border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_20px_50px_-12px_rgba(0,0,0,0.65)] z-[110] animate-menu-drop',
+                              submenuLeft ? 'right-full' : 'left-full'
                             )}
                           >
                             {item.submenu.map((sub, sIdx) => {
@@ -1040,9 +1043,9 @@ export const DesktopMenuBar: React.FC<DesktopMenuBarProps> = ({
 
       {/* Brand Stamp */}
       <div className="hidden xl:flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 shrink-0 pe-1">
-        <span className="tracking-wide">ZIA STORE MALAKAND</span>
+        <bdi lang="en" className="tracking-wide">ZIA STORE MALAKAND</bdi>
         <span className="opacity-40">•</span>
-        <span className="text-emerald-700 dark:text-emerald-400">WAQAS SOFTWARE HOUSE</span>
+        <bdi lang="en" className="text-emerald-700 dark:text-emerald-400">WAQAS SOFTWARE HOUSE</bdi>
       </div>
     </div>
   );

@@ -128,55 +128,28 @@
 @font-face {
   font-family: "Jameel Noori Nastaleeq";
   src: url('../assets/fonts/JameelNooriNastaleeq.ttf') format('truetype');
-  font-weight: 100 900;
+  font-weight: 400;
   font-style: normal;
   font-display: swap;
+  /* The local font also contains Latin/digit glyphs. Do not select those glyphs
+     from Nastaleeq when an Urdu label includes an isolated value or code. */
+  unicode-range: U+060C, U+061B, U+061F, U+0620-063F, U+0640-065F,
+    U+066E-066F, U+0671-06ED, U+06FA-06FF,
+    U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
 }
 
-/* ── RTL & Urdu Typography (Jameel Noori Nastaleeq exclusively for Urdu) ── */
-[dir="rtl"],
-[dir="rtl"] body,
-[dir="rtl"] button,
-[dir="rtl"] input,
-[dir="rtl"] select,
-[dir="rtl"] textarea,
-[dir="rtl"] th,
-[dir="rtl"] td,
-[dir="rtl"] label,
-[dir="rtl"] h1,
-[dir="rtl"] h2,
-[dir="rtl"] h3,
-[dir="rtl"] h4,
-[dir="rtl"] p,
-[dir="rtl"] span,
-[dir="rtl"] a,
-[dir="rtl"] li,
-[lang="ur"],
-:lang(ur),
-.font-urdu {
+/* Only explicitly tagged Urdu text receives Nastaleeq. The document's lang/dir
+   controls semantics and layout, not the font of every descendant. In particular,
+   Latin branding, money, icons, input values and mixed-language controls retain
+   their own typography and component-specific dimensions. */
+.font-urdu,
+[lang="ur"]:not(html):not(body) {
   font-family: "Jameel Noori Nastaleeq", serif !important;
-  letter-spacing: 0 !important;
+  letter-spacing: 0;
   font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
   text-rendering: optimizeLegibility;
-}
-
-[lang="ur"],
-:lang(ur),
-.font-urdu {
-  line-height: 2.05 !important;
-  font-size: 1.12em;
   direction: rtl;
   unicode-bidi: isolate;
-}
-
-/* Prevent vertical clipping of Nastaliq ascenders/descenders in compact UI elements */
-[dir="rtl"] button,
-[dir="rtl"] [role="menuitem"],
-[dir="rtl"] [role="menu"] button,
-.font-urdu {
-  line-height: 1.95 !important;
-  padding-top: max(2px, 0.1em);
-  padding-bottom: max(2px, 0.1em);
 }
 
 /* Preserve crisp English typography when explicitly marked English inside RTL */
@@ -204,13 +177,11 @@
   font-family: var(--font-mono) !important;
   direction: ltr !important;
   unicode-bidi: isolate !important;
-  line-height: 1.4 !important;
 }
 
 /* ── Base reset (layered so Tailwind utilities always win) ───────────────── */
 @layer base {
   *, *::before, *::after { box-sizing: border-box; }
-  html { font-size: 14px; }
   body {
     margin: 0;
     font-family: var(--font-sans);
@@ -730,6 +701,40 @@ kbd {
   color: #fff;
 }
 .splash-logo { animation: splashLogoIn 600ms cubic-bezier(.34,1.56,.64,1) both; }
+.splash-cinematic { isolation: isolate; overflow: hidden; perspective: 900px; }
+.splash-cinematic::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, rgb(56 189 248 / .13), transparent 33%),
+              linear-gradient(115deg, transparent 25%, rgb(255 255 255 / .035) 48%, transparent 68%);
+}
+.splash-cinematic-light {
+  position: absolute; width: min(76vw, 760px); aspect-ratio: 1;
+  border-radius: 50%; pointer-events: none; opacity: .65;
+  background: conic-gradient(from 10deg, transparent 0 30%, rgb(251 191 36 / .15) 43%, transparent 55% 70%, rgb(96 165 250 / .22) 84%, transparent);
+  filter: blur(24px); animation: splashLight 10s linear infinite;
+}
+.splash-cinematic-particles {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image: radial-gradient(circle, rgb(255 255 255 / .68) 1px, transparent 2px),
+                    radial-gradient(circle, rgb(147 197 253 / .55) 1px, transparent 2px);
+  background-size: 111px 129px, 173px 157px; background-position: 8px 18px, 62px 83px;
+  mask-image: radial-gradient(ellipse, #000 20%, transparent 78%);
+  animation: splashParticles 18s linear infinite;
+}
+.splash-cinematic-emblem { transform-style: preserve-3d; }
+.splash-cinematic-emblem::before {
+  content: ''; position: absolute; inset: -13px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 30deg, #64748b, #f8fafc, #eab308, #1e293b, #94a3b8, #f8fafc, #64748b);
+  box-shadow: 0 18px 38px rgb(0 0 0 / .55), inset 0 3px 5px rgb(255 255 255 / .65), 0 0 36px rgb(59 130 246 / .3);
+  transform: translateZ(-14px); animation: splashReveal 850ms cubic-bezier(.2,.8,.2,1) both;
+}
+.splash-cinematic-emblem > * { position: relative; }
+@keyframes splashReveal { from { opacity: 0; transform: translateZ(-80px) rotateY(-22deg) scale(.8); } to { opacity: 1; transform: translateZ(-14px) rotateY(0) scale(1); } }
+@keyframes splashLight { to { transform: rotate(360deg); } }
+@keyframes splashParticles { to { background-position: 8px -111px, 62px -74px; } }
+@media (prefers-reduced-motion: reduce) {
+  .splash-cinematic-light, .splash-cinematic-particles, .splash-cinematic-emblem::before, .splash-logo { animation: none; }
+}
 .splash-tagline { font-size: 18px; font-weight: 300; opacity: .75; animation: fadeIn 800ms 400ms both; }
 .splash-bar-outer {
   width: 220px; height: 4px; background: rgb(255 255 255 / .2);
@@ -1019,6 +1024,19 @@ kbd {
 }
 .scrollbar-none::-webkit-scrollbar {
   display: none;
+}
+
+/* ── Global Viewport-Safe Modal & Dialog Centering (Never Behind Header/Menu) ── */
+.dialog-backdrop,
+.fixed.inset-0.z-50 {
+  z-index: 9900 !important;
+  padding: 16px !important;
+  overflow: hidden !important;
+}
+.dialog-backdrop > div,
+.fixed.inset-0.z-50 > div {
+  max-height: calc(100vh - 32px) !important;
+  max-width: calc(100vw - 32px);
 }
 
 /* ── Reduced motion accessibility ────────────────────────────────────────── */

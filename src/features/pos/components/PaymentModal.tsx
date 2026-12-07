@@ -1,5 +1,8 @@
+import { PosValue, usePosLocale } from '../posLocale';
 // src/features/pos/components/PaymentModal.tsx — Split Payment & Customer Credit Enforced Modal
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { useModalEscape } from '../../../shared/lib/modalStack';
 import {
   X,
   CreditCard,
@@ -28,6 +31,7 @@ interface PaymentModalProps {
 }
 
 export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onSuccess }) => {
+  const { copy, label, dir, ur } = usePosLocale();
   const {
     activeTabId,
     tabs,
@@ -140,11 +144,14 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
     }
   }, [isOpen, grandTotalMinor]);
 
-  // Handle keyboard shortcut Enter to complete payment and print automatically
+  // Nested-safe Escape key: closes PaymentModal without losing cart/discounts (unless ManagerPinModal is on top)
+  useModalEscape(isOpen && !isPinModalOpen, onClose);
+
+  // Handle Ctrl+Enter (and Enter when not in PIN modal) to complete payment
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || isPinModalOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
+      if ((e.ctrlKey && e.key === 'Enter') || (e.key === 'Enter' && (e.target as HTMLElement)?.tagName !== 'BUTTON')) {
         e.preventDefault();
         handleComplete();
       }
@@ -178,7 +185,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
   const handleComplete = async () => {
     if (items.length === 0) {
       soundPack.playError();
-      showToast('No items in the invoice!', 'error');
+      showToast(copy("No items in the invoice!", "انوائس میں کوئی آئٹم نہیں ہے۔"), 'error');
       return;
     }
 
@@ -187,7 +194,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
       const creditToAdd = method === 'credit' ? grandTotalMinor : balanceRemainingMinor;
       if (customerId === 1) {
         soundPack.playError();
-        showToast('Cash Sale customer cannot buy on credit! Select a named customer or enter full payment.', 'error');
+        showToast(copy("Cash Sale customer cannot buy on credit! Select a named customer or enter full payment.", "نقد فروخت پر ادھار نہیں دیا جا سکتا۔ کسی رجسٹرڈ کسٹمر کو منتخب کریں یا پوری رقم درج کریں۔"), 'error');
         return;
       }
       if (customerCurrentBalanceMinor + creditToAdd > customerCreditLimitMinor) {
@@ -264,9 +271,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
       }
 
       if (res.ok) {
-        showToast(`Invoice #${res.data?.invoiceNo || invoiceNo} completed successfully!`, 'success');
+        showToast(copy(`Invoice #${res.data?.invoiceNo || invoiceNo} completed successfully!`, `انوائس نمبر ${res.data?.invoiceNo || invoiceNo} مکمل ہو گئی۔`), 'success');
       } else {
-        showToast(res.error || 'Saved to offline store', 'info');
+        showToast(res.error || copy("Saved to offline store", "آف لائن ریکارڈ میں محفوظ ہو گیا۔"), 'info');
       }
 
       onSuccess();
@@ -278,55 +285,66 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
       onClose();
     } catch (err: any) {
       soundPack.playError();
-      showToast(err.message || 'Payment error', 'error');
+      showToast(err.message || copy("Payment error", "ادائیگی میں خرابی ہوئی۔"), 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  return (
+  return createPortal(
     <>
-      <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 select-none animate-in fade-in duration-150">
-        <div className="bg-white dark:bg-[#0F172A] rounded-2xl shadow-elevated max-w-2xl w-full overflow-hidden border border-slate-200/90 dark:border-slate-800 flex flex-col max-h-[92vh] transition-all">
-          {/* Header */}
-          <div className="bg-gradient-to-r from-emerald-800 via-teal-800 to-emerald-900 px-6 py-4 text-white flex items-center justify-between shrink-0 shadow-sm">
-            <div>
-              <h3 className="text-base font-extrabold flex items-center gap-2">
-                <CreditCard className="w-5 h-5 text-amber-300" />
-                POS Payment — Invoice #{invoiceNo}
+      <div dir={dir}
+        className="fixed inset-0 z-[9920] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 select-none overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        onClick={onClose}
+      >
+        <div
+          className="bg-white dark:bg-[#0F172A] rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200/90 dark:border-white/20 flex flex-col max-h-[calc(100vh-28px)] transition-all"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Sticky Header */}
+          <div className="bg-gradient-to-r from-emerald-800 via-teal-800 to-emerald-900 px-5 py-3 text-white flex items-center justify-between shrink-0 shadow-sm border-b border-white/15">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold flex items-center gap-2 break-words">
+                <CreditCard className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 shrink-0" />
+                <span>{label('POS Payment — Invoice', 'پوائنٹ آف سیل ادائیگی — انوائس')} <PosValue>#{invoiceNo}</PosValue></span>
               </h3>
-              <p className="text-xs text-teal-100 font-medium mt-0.5">
-                Customer: <span className="font-bold text-white">{customerName}</span> (ID: #{customerId})
+              <p className="text-[11px] text-teal-100 font-medium mt-0.5 break-words">
+                {label("Customer:", "کسٹمر:")} <span className="font-bold text-white">{customerId === 1 ? label(customerName, 'نقد فروخت') : <bdi>{customerName}</bdi>}</span> ({label('ID:', 'شناختی نمبر:')} <PosValue>#{customerId}</PosValue>)
               </p>
             </div>
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 hover:bg-white/20 rounded-lg transition text-teal-100 hover:text-white"
+              title={copy("Close (Esc)", "بند کریں (Esc)")}
+              aria-label={copy("Close Payment Dialog (Esc)", "ادائیگی کی ونڈو بند کریں (Esc)")}
+              className="p-1.5 bg-white/15 hover:bg-rose-500/80 rounded-lg transition text-white shrink-0 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          <div className="p-6 overflow-y-auto space-y-4">
+          <div className="p-4 sm:p-5 flex-1 min-h-0 overflow-y-auto space-y-3">
             {/* All-in-One Real-Time Financial & Discount Summary */}
             <div className="bg-gradient-to-br from-emerald-500/15 via-slate-900/10 to-amber-500/10 border border-emerald-500/30 dark:border-emerald-400/25 rounded-2xl p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
-                    Final Payable Amount
+                    {label("Final Payable Amount", "حتمی قابلِ ادائیگی رقم")}
                   </span>
                   <div className="text-3xl font-black text-emerald-700 dark:text-emerald-300 font-mono tracking-tight">
                     {formatMoney(grandTotalMinor)} <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">PKR</span>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-right text-[11px]">
-                  <span className="text-slate-500 dark:text-slate-400">Original Subtotal:</span>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-end text-[11px]">
+                  <span className="text-slate-500 dark:text-slate-400">{label("Original Subtotal:", "اصل ذیلی کل:")}</span>
                   <span className="font-mono font-bold text-slate-900 dark:text-white">{formatMoney(subTotalMinor)}</span>
-                  <span className="text-slate-500 dark:text-slate-400">Auto / Item Disc:</span>
+                  <span className="text-slate-500 dark:text-slate-400">{label("Auto / Item Disc:", "خودکار / آئٹم کی رعایت:")}</span>
                   <span className="font-mono font-bold text-amber-700 dark:text-amber-300">-{formatMoney(autoDiscountsMinor)}</span>
-                  <span className="text-slate-500 dark:text-slate-400">Manual Disc ({effectiveDiscountPercent.toFixed(1)}%):</span>
+                  <span className="text-slate-500 dark:text-slate-400">{label("Manual Disc (", "دستی رعایت (")}<PosValue>{effectiveDiscountPercent.toFixed(1)}%</PosValue>):</span>
                   <span className="font-mono font-bold text-amber-700 dark:text-amber-300">-{formatMoney(overallDiscountMinor)}</span>
-                  <span className="text-slate-500 dark:text-slate-400">Tax / VAT ({taxRatePercent}%):</span>
+                  <span className="text-slate-500 dark:text-slate-400">{label("Tax / VAT (", "ٹیکس / وی اے ٹی (")}<PosValue>{taxRatePercent}%</PosValue>):</span>
                   <span className="font-mono font-bold text-slate-900 dark:text-white">{formatMoney(taxMinor)}</span>
                 </div>
               </div>
@@ -357,12 +375,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
                     </button>
                   </div>
                   <input
+                    dir="ltr"
                     type="number"
                     min={0}
                     step="0.5"
                     value={discInput}
                     onChange={(e) => applyInlineDiscount(discMode, e.target.value)}
-                    placeholder={discMode === 'percent' ? `0-${maxAllowedPercent}%` : 'Fixed PKR'}
+                    placeholder={discMode === 'percent' ? `0-${maxAllowedPercent}%` : copy("Fixed PKR", "مقررہ رقم (PKR)")}
                     className="w-24 px-2 py-1 text-xs font-mono font-bold rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
                   />
                   {[5, 10, 15].filter((p) => p <= maxAllowedPercent).map((preset) => (
@@ -387,17 +406,17 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
                       }}
                       className="px-2 py-1 rounded-lg text-[11px] font-bold bg-rose-100 hover:bg-rose-200 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
                     >
-                      Clear
+                      {label("Clear", "صاف کریں")}
                     </button>
                   )}
                 </div>
 
-                <div className="flex items-center gap-3 text-[10.5px] font-mono">
+                <div className="flex items-center gap-3 text-[10.5px] flex-wrap">
                   <span className="text-emerald-700 dark:text-emerald-300 font-bold">
-                    Saved: {formatMoney(discountMinor)}
+                    {label("Saved:", "بچت:")} {formatMoney(discountMinor)}
                   </span>
                   <span className="text-slate-500 dark:text-slate-400">
-                    Max ({maxAllowedPercent}%): {formatMoney(maxAllowedDiscountMinor)} · Rem: {formatMoney(remainingEligibleDiscountMinor)}
+                    {label("Max (", "زیادہ سے زیادہ (")}<PosValue>{maxAllowedPercent}%</PosValue>): <PosValue>{formatMoney(maxAllowedDiscountMinor)}</PosValue> {label("· Rem:", "· باقی:")} <PosValue>{formatMoney(remainingEligibleDiscountMinor)}</PosValue>
                   </span>
                 </div>
               </div>
@@ -405,15 +424,15 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
 
             {/* Payment Method Selector Tabs */}
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Payment Method</label>
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">{label("Payment Method", "ادائیگی کا طریقہ")}</label>
               <div className="grid grid-cols-6 gap-2">
                 {[
-                  { id: 'cash', label: 'Cash', icon: Banknote },
-                  { id: 'card', label: 'Card', icon: CreditCard },
-                  { id: 'bank', label: 'Bank Transfer', icon: Building2 },
-                  { id: 'wallet', label: 'EasyPaisa/Jazz', icon: Wallet },
-                  { id: 'credit', label: 'On Credit', icon: ShieldAlert },
-                  { id: 'split', label: 'Split Pay', icon: ArrowRight },
+                  { id: 'cash', label: label('Cash', 'نقد'), icon: Banknote },
+                  { id: 'card', label: label('Card', 'کارڈ'), icon: CreditCard },
+                  { id: 'bank', label: label('Bank Transfer', 'بینک منتقلی'), icon: Building2 },
+                  { id: 'wallet', label: label('EasyPaisa/Jazz', 'ایزی پیسہ / جاز کیش'), icon: Wallet },
+                  { id: 'credit', label: label('On Credit', 'ادھار'), icon: ShieldAlert },
+                  { id: 'split', label: label('Split Pay', 'تقسیم شدہ ادائیگی'), icon: ArrowRight },
                 ].map((item) => {
                   const Icon = item.icon;
                   const isSelected = method === item.id;
@@ -442,9 +461,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
                 <div className="flex items-center gap-3">
                   <div className="flex-1">
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                      {method === 'cash' ? 'Cash Tendered' : 'Amount Paid'} (PKR)
+                      {method === 'cash' ? label('Cash Tendered', 'وصول شدہ نقد رقم') : label('Amount Paid', 'ادا شدہ رقم')} (PKR)
                     </label>
                     <input
+                      dir="ltr"
                       type="number"
                       step="1"
                       value={tenderedStr}
@@ -456,13 +476,14 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
                   {method !== 'cash' && (
                     <div className="flex-1">
                       <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                        Auth / Txn Ref #
+                        {label("Auth / Txn Ref #", "لین دین کا حوالہ نمبر")}
                       </label>
                       <input
+                        dir="ltr"
                         type="text"
                         value={reference}
                         onChange={(e) => setReference(e.target.value)}
-                        placeholder="e.g. TXN-94821"
+                        placeholder={copy("e.g. TXN-94821", "مثلاً TXN-94821")}
                         className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 dark:text-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                       />
                     </div>
@@ -473,7 +494,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
                 {method === 'cash' && (
                   <div>
                     <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide block mb-1.5">
-                      Quick Cash
+                      {label("Quick Cash", "فوری نقد رقم")}
                     </span>
                     <div className="flex flex-wrap gap-2">
                       {quickAmounts.map((amt) => (
@@ -495,11 +516,12 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
             {/* Split Pay Inputs */}
             {method === 'split' && (
               <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200/90 dark:border-slate-700/70 space-y-2">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">Split Payment Breakdown</span>
+                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">{label("Split Payment Breakdown", "تقسیم شدہ ادائیگی کی تفصیل")}</span>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">Cash Amount</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">{label("Cash Amount", "نقد رقم")}</label>
                     <input
+                      dir="ltr"
                       type="number"
                       value={splitCash}
                       onChange={(e) => setSplitCash(e.target.value)}
@@ -507,8 +529,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">Card Amount</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">{label("Card Amount", "کارڈ کی رقم")}</label>
                     <input
+                      dir="ltr"
                       type="number"
                       value={splitCard}
                       onChange={(e) => setSplitCard(e.target.value)}
@@ -516,8 +539,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">Bank Transfer</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">{label("Bank Transfer", "بینک منتقلی")}</label>
                     <input
+                      dir="ltr"
                       type="number"
                       value={splitBank}
                       onChange={(e) => setSplitBank(e.target.value)}
@@ -525,8 +549,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">Mobile Wallet (EasyPaisa/Jazz)</label>
+                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">{label("Mobile Wallet (EasyPaisa/Jazz)", "موبائل والیٹ (ایزی پیسہ / جاز کیش)")}</label>
                     <input
+                      dir="ltr"
                       type="number"
                       value={splitWallet}
                       onChange={(e) => setSplitWallet(e.target.value)}
@@ -542,15 +567,15 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
               <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3.5 text-xs text-amber-900 dark:text-amber-300 space-y-1">
                 <div className="font-bold flex items-center gap-1.5 text-amber-800 dark:text-amber-400">
                   <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  Full Amount Charged to Customer Ledger
+                  {label("Full Amount Charged to Customer Ledger", "پوری رقم کسٹمر کے کھاتے میں درج ہوگی")}
                 </div>
                 <p className="text-slate-600 dark:text-slate-400">
-                  Current Balance: {toMajor(customerCurrentBalanceMinor)} PKR • Credit Limit:{' '}
+                  {label("Current Balance:", "موجودہ بقایا:")} {toMajor(customerCurrentBalanceMinor)} {label("PKR • Credit Limit:", "PKR • ادھار کی حد:")}{' '}
                   {toMajor(customerCreditLimitMinor)} PKR
                 </p>
                 {customerCurrentBalanceMinor + grandTotalMinor > customerCreditLimitMinor && (
                   <p className="font-bold text-rose-600 dark:text-rose-400">
-                    Warning: This invoice exceeds the customer credit limit and will require Manager PIN approval.
+                    {label("Warning: This invoice exceeds the customer credit limit and will require Manager PIN approval.", "خبردار: یہ انوائس کسٹمر کی ادھار کی حد سے زیادہ ہے۔ منیجر کا پن درکار ہوگا۔")}
                   </p>
                 )}
               </div>
@@ -563,9 +588,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
                   <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                   <div>
                     <div className="text-xs font-bold text-indigo-950 dark:text-indigo-200">
-                      Redeem Customer Loyalty Points ({availableLoyaltyPoints} Available)
+                      {label("Redeem Customer Loyalty Points (", "کسٹمر کے وفاداری پوائنٹس استعمال کریں (")}{availableLoyaltyPoints} {label("Available)", "دستیاب)")}
                     </div>
-                    <div className="text-[11px] text-indigo-700 dark:text-indigo-400 font-medium">1 Point = 1 PKR deduction</div>
+                    <div className="text-[11px] text-indigo-700 dark:text-indigo-400 font-medium">{label("1 Point = 1 PKR deduction", "ہر پوائنٹ پر 1 PKR کی رعایت")}</div>
                   </div>
                 </div>
                 <label className="flex items-center gap-2 text-xs font-bold text-indigo-900 dark:text-indigo-200 cursor-pointer">
@@ -578,7 +603,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
                     }}
                     className="w-4 h-4 rounded text-indigo-600 cursor-pointer focus:ring-0"
                   />
-                  <span>Apply -{availableLoyaltyPoints} PKR</span>
+                  <span>{label("Apply", "لاگو کریں")} <PosValue>-{availableLoyaltyPoints} PKR</PosValue></span>
                 </label>
               </div>
             )}
@@ -586,13 +611,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
             {/* Summary Row: Change Due & Balance Remaining */}
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="bg-blue-500/10 border border-blue-500/25 rounded-xl p-3.5">
-                <span className="text-[11px] font-bold text-blue-800 dark:text-blue-300 block uppercase tracking-wide">Change Due</span>
+                <span className="text-[11px] font-bold text-blue-800 dark:text-blue-300 block uppercase tracking-wide">{label("Change Due", "واپس کرنے کی رقم")}</span>
                 <span className="text-2xl font-black text-blue-700 dark:text-blue-300 font-mono">
                   {formatMoney(changeDueMinor)} PKR
                 </span>
               </div>
               <div className="bg-slate-500/10 border border-slate-500/20 rounded-xl p-3.5">
-                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block uppercase tracking-wide">Credit Balance Remaining</span>
+                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block uppercase tracking-wide">{label("Credit Balance Remaining", "بقیہ ادھار")}</span>
                 <span
                   className={`text-2xl font-black font-mono ${
                     balanceRemainingMinor > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-400'
@@ -604,28 +629,28 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
             </div>
           </div>
 
-          {/* Footer Controls */}
-          <div className="bg-slate-50 dark:bg-slate-900/80 px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-              Press <kbd className="px-2 py-0.5 bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md font-mono font-bold text-[11px]">Ctrl+Enter</kbd> to finish
+          {/* Sticky Footer Controls */}
+          <div className="bg-slate-50 dark:bg-slate-900/95 px-5 py-3 border-t border-slate-200 dark:border-white/15 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+              <kbd dir="ltr" className="px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded font-mono font-bold text-[10px]">Ctrl+Enter</kbd> {label("confirm ·", "تصدیق ·")} <kbd dir="ltr" className="px-1.5 py-0.5 bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded font-mono font-bold text-[10px]">Esc</kbd> {label("close", "بند کریں")}
             </span>
 
-            <div className="flex gap-2.5">
+            <div className="flex gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-[0.98]"
+                className="px-3.5 py-2 border border-slate-300 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition active:scale-[0.98] cursor-pointer"
               >
-                Cancel
+                {label("Cancel (Esc)", "منسوخ کریں (Esc)")}
               </button>
               <button
                 type="button"
                 disabled={isSubmitting}
                 onClick={handleComplete}
-                className="px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-extrabold flex items-center gap-2 shadow-glow-emerald transition active:scale-[0.98] disabled:opacity-50"
+                className="px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-extrabold flex items-center gap-2 shadow-glow-emerald transition active:scale-[0.98] disabled:opacity-50 cursor-pointer"
               >
                 <Check className="w-4 h-4" />
-                {isSubmitting ? 'Processing...' : 'Complete & Print (Ctrl+Enter)'}
+                {isSubmitting ? label('Processing...', 'ادائیگی مکمل ہو رہی ہے…') : label('Complete & Print (Ctrl+Enter)', 'مکمل کریں اور پرنٹ کریں (Ctrl+Enter)')}
               </button>
             </div>
           </div>
@@ -636,8 +661,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
       <ManagerPinModal
         isOpen={isPinModalOpen}
         onClose={() => setIsPinModalOpen(false)}
-        title="Credit Limit Authorization"
-        reason={`Invoice exceeds the credit limit of ${toMajor(customerCreditLimitMinor)} PKR for ${customerName}. Supervisor PIN required to proceed.`}
+        title={copy("Credit Limit Authorization", "ادھار کی حد کی منظوری")}
+        reason={copy(`Invoice exceeds the credit limit of ${toMajor(customerCreditLimitMinor)} PKR for ${customerName}. Supervisor PIN required to proceed.`, `${customerName} کی انوائس ${toMajor(customerCreditLimitMinor)} PKR کی ادھار حد سے زیادہ ہے۔ نگران کا پن درکار ہے۔`)}
         onSuccess={() => {
           setIsPinModalOpen(false);
           if (pendingAction) {
@@ -646,6 +671,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({ isOpen, onClose, onS
           }
         }}
       />
-    </>
+    </>,
+    document.body
   );
 };
