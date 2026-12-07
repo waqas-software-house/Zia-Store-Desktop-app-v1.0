@@ -2147,7 +2147,7 @@ export function registerIpcHandlers() {
       `).run(transferNo, product.id, product.name, fromLoc, toLoc, qty, payload.status || 'completed', payload.notes || null);
 
       if (payload.deductFromMain) {
-        stockService.adjust({
+        stockSvc.adjust({
           productId: product.id,
           qtyChange: -qty,
           type: 'transfer',
@@ -2195,10 +2195,10 @@ export function registerIpcHandlers() {
         payload.recordedBy || 'Admin'
       );
 
-      stockService.adjust({
+      stockSvc.adjust({
         productId: product.id,
         qtyChange: -qty,
-        type: 'damage',
+        type: 'adjust',
         costMinor,
         refType: 'damaged_goods',
         refId: String(res.lastInsertRowid),

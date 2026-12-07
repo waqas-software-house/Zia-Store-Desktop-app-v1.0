@@ -59,7 +59,7 @@ export const ReportsScreen: React.FC = () => {
 
   // Reports Filters
   const [reportType, setReportType] = useState<string>('sales_item');
-  const [datePreset, setDatePreset] = useState<'today' | 'yesterday' | 'week' | 'month' | 'custom'>('month');
+  const [datePreset, setDatePreset] = useState<'today' | 'yesterday' | 'week' | 'month' | 'year' | 'custom'>('month');
 
   // Scheduled Export Settings
   const [scheduledDailyTime, setScheduledDailyTime] = useState('22:00');
@@ -105,12 +105,27 @@ export const ReportsScreen: React.FC = () => {
     const todayStr = new Date().toISOString().split('T')[0];
     const completed = invoices.filter((i) => i.status === 'completed');
 
-    // Today's stats
+    // Today's stats (Real COGS-based Gross Profit — zero hardcoded margin estimates)
+    const productCostMap = new Map<number, number>();
+    for (const p of products) productCostMap.set(p.id, p.costMinor || 0);
+
+    const calcRealCogs = (list: Invoice[]) =>
+      list.reduce(
+        (sum, inv) =>
+          sum +
+          (inv.items || []).reduce((ls, it) => {
+            const unitCost = it.costMinor || (it.productId ? productCostMap.get(it.productId) || 0 : 0);
+            return ls + Math.round((it.qty || 0) * unitCost);
+          }, 0),
+        0
+      );
+
     const todayInvoices = completed.filter((i) => i.date?.startsWith(todayStr) || (i as any).createdAt?.startsWith(todayStr));
     const todaySalesMinor = todayInvoices.reduce((sum, i) => sum + i.grandTotalMinor, 0);
     const todayInvoicesCount = todayInvoices.length;
     const todayAvgBasketMinor = todayInvoicesCount > 0 ? Math.round(todaySalesMinor / todayInvoicesCount) : 0;
-    const todayProfitMinor = Math.round(todaySalesMinor * 0.22); // ~22% average gross profit margin
+    const todayCogsMinor = calcRealCogs(todayInvoices);
+    const todayProfitMinor = todaySalesMinor - todayCogsMinor;
 
     // Today's Retail & Wholesale Volume Metrics
     let todayUnitsSold = 0;
@@ -135,13 +150,13 @@ export const ReportsScreen: React.FC = () => {
       }
     }
 
-    // Overall stats
+    // Overall stats (Real COGS & Real Payables — no dummy fallbacks)
     const totalSalesMinor = completed.reduce((sum, i) => sum + i.grandTotalMinor, 0);
-    const totalProfitMinor = Math.round(totalSalesMinor * 0.22);
+    const totalProfitMinor = totalSalesMinor - calcRealCogs(completed);
 
     // Receivables & Payables
     const totalReceivablesMinor = customers.reduce((sum, c) => sum + (c.currentBalanceMinor || 0), 0);
-    const totalPayablesMinor = accountsData?.liabilities?.payablesMinor || 18500000;
+    const totalPayablesMinor = accountsData?.liabilities?.payablesMinor ?? 0;
 
     // Inventory metrics
     const lowStockCount = products.filter((p) => p.currentStock <= (p.reorderLevel || 5)).length;

@@ -21,6 +21,7 @@ import { formatMoney, toMajor } from '../../../shared/money';
 import { CustomerLedgerModal } from './CustomerLedgerModal';
 import { CustomerProfileModal } from './CustomerProfileModal';
 import { CnicScanModal } from './CnicScanModal';
+import { LoyaltyPointsModal } from './LoyaltyPointsModal';
 import { useToast } from '../../shared/ui/Toast';
 import { KpiCard } from '../../shared/ui/KpiCard';
 
@@ -35,6 +36,7 @@ export const CustomersScreen: React.FC = () => {
   const [isLedgerOpen, setIsLedgerOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isCnicScanOpen, setIsCnicScanOpen] = useState(false);
+  const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -110,6 +112,15 @@ export const CustomersScreen: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsLoyaltyOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 text-xs font-bold rounded-xl border border-amber-200 dark:border-amber-800 transition active:scale-95 cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Loyalty Points</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setIsCnicScanOpen(true)}
@@ -274,6 +285,13 @@ export const CustomersScreen: React.FC = () => {
           });
           setIsProfileOpen(true);
         }}
+      />
+
+      <LoyaltyPointsModal
+        open={isLoyaltyOpen}
+        onClose={() => setIsLoyaltyOpen(false)}
+        customers={customers}
+        onUpdated={() => loadData()}
       />
     </div>
   );

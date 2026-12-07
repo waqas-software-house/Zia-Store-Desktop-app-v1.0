@@ -42,6 +42,7 @@ import { ReorderSuggestionsModal } from './components/ReorderSuggestionsModal';
 import { ImageUploader } from '../../shared/ui/ImageUploader';
 import { ProductImage3D } from '../../shared/ui/ProductImage3D';
 import { BulkImageMatcherModal } from './components/BulkImageMatcherModal';
+import { CatalogAndTransfersModal } from './components/CatalogAndTransfersModal';
 import { KpiCard } from '../../shared/ui/KpiCard';
 import { useStockLocale } from './stockLocale';
 
@@ -80,6 +81,7 @@ export const StockScreen: React.FC = () => {
   const [isCsvImportOpen, setIsCsvImportOpen] = useState(false);
   const [isReorderSuggestionsOpen, setIsReorderSuggestionsOpen] = useState(false);
   const [isBulkImageMatcherOpen, setIsBulkImageMatcherOpen] = useState(false);
+  const [isCatalogTransfersOpen, setIsCatalogTransfersOpen] = useState(false);
 
   // Multiple barcodes & Variants on product form
   const [extraBarcodes, setExtraBarcodes] = useState<string[]>([]);
@@ -376,6 +378,15 @@ export const StockScreen: React.FC = () => {
           >
             <ImageIcon className="w-3.5 h-3.5" />
             <span>{label("Complete Missing Images", "گم شدہ تصاویر مکمل کریں")}</span>
+          </button>
+
+          <button
+            onClick={() => setIsCatalogTransfersOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold rounded-lg border border-emerald-200 transition shadow-2xs"
+            title={copy("Subcategories, Brands, Units & Stock Transfers", "ذیلی زمرے، برانڈز، اکائیاں اور اسٹاک ٹرانسفر")}
+          >
+            <Layers className="w-3.5 h-3.5 text-emerald-600" />
+            <span>{label("Catalog & Transfers", "برانڈز و ٹرانسفر")}</span>
           </button>
 
           <button
@@ -1288,6 +1299,14 @@ export const StockScreen: React.FC = () => {
         isOpen={isBulkImageMatcherOpen}
         onClose={() => setIsBulkImageMatcherOpen(false)}
         onUpdated={() => loadData()}
+      />
+
+      <CatalogAndTransfersModal
+        open={isCatalogTransfersOpen}
+        onClose={() => setIsCatalogTransfersOpen(false)}
+        categories={categories}
+        products={products}
+        onInventoryChanged={() => loadData()}
       />
     </div>
   );

@@ -22,6 +22,8 @@ import { SuppliersScreen } from './features/suppliers/SuppliersScreen';
 import { AndroidScannerScreen } from './features/scanners/AndroidScannerScreen';
 import { BarcodeStudioScreen } from './features/barcodes/BarcodeStudioScreen';
 import { DailyRatesScreen } from './features/rates/DailyRatesScreen';
+import { DashboardScreen } from './features/dashboard/DashboardScreen';
+import { MartManagementScreen } from './features/mart/MartManagementScreen';
 import { ToastProvider, useToast } from './shared/ui/Toast';
 import { ErrorBoundary } from './shared/ui/ErrorBoundary';
 import { useKeyboardShortcuts } from './shared/hooks/useKeyboardShortcuts';
@@ -60,8 +62,8 @@ const useBoot = () => {
 
 // ─── Main app content (post-login) ───────────────────────────────────────────
 const AppContent: React.FC<{ users: UserTile[] }> = ({ users }) => {
-  const [activeNav, setActiveNav] = useState('sales');
-  const [activeRail, setActiveRail] = useState('pos');
+  const [activeNav, setActiveNav] = useState('dashboard');
+  const [activeRail, setActiveRail] = useState('dashboard');
   const [salesViewMode, setSalesViewMode] = useState<'pos' | 'history'>('pos');
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
@@ -335,11 +337,29 @@ const AppContent: React.FC<{ users: UserTile[] }> = ({ users }) => {
       onMarkAllRead={handleMarkAllRead}
       registerStatus="open"
     >
+      {/* Executive Live Dashboard */}
+      {activeNav === 'dashboard' && (
+        <DashboardScreen
+          onNavigate={(nav, subMode) => {
+            setActiveNav(nav);
+            setActiveRail(nav);
+            if (nav === 'sales') setSalesViewMode(subMode || 'pos');
+          }}
+        />
+      )}
       {/* Sales / POS */}
       {activeNav === 'sales' && (
         <div className="flex-1 flex flex-col overflow-hidden min-h-0">
           {salesViewMode === 'pos' ? <PosScreen /> : <SalesScreen />}
         </div>
+      )}
+      {activeNav === 'mart' && (
+        <MartManagementScreen
+          onNavigate={(nav) => {
+            setActiveNav(nav);
+            setActiveRail(nav);
+          }}
+        />
       )}
       {activeNav === 'stock'    && <StockScreen />}
       {activeNav === 'purchase' && <PurchaseScreen />}

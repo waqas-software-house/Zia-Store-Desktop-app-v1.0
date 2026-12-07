@@ -75,7 +75,7 @@ interface NavSubItem {
   subMode?: 'pos' | 'history';
   label: string;
   labelUr: string;
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number | string }>;
   shortcut?: string;
 }
 
@@ -83,7 +83,7 @@ interface NavGroup {
   id: string;
   label: string;
   labelUr: string;
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number | string }>;
   badgeBg: string;
   defaultNav: string;
   defaultSubMode?: 'pos' | 'history';

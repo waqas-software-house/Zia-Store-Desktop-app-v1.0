@@ -32,17 +32,26 @@ import { KpiCard } from '../../shared/ui/KpiCard';
 import { useI18n } from '../../shared/hooks/useI18n';
 import { invoiceText, invoicePayment, invoiceStatus } from './invoiceLanguage';
 import { generateInvoicePrintHtml } from './invoicePrintTemplate';
+import { usePosStore } from '../pos/posStore';
 import type { Invoice } from '../../../shared/types';
 
 export const SalesScreen: React.FC = () => {
   const { showToast } = useToast();
   const { language, isRtl } = useI18n();
   const tr = invoiceText(language);
+  const { addItem, clearCart } = usePosStore();
 
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'completed' | 'void'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'completed' | 'credit' | 'void'>('all');
+  const [thermalWidth, setThermalWidth] = useState<'80mm' | '58mm'>('80mm');
+  const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
+  const [isEditMetaOpen, setIsEditMetaOpen] = useState(false);
+  const [editCustomerName, setEditCustomerName] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [quotations, setQuotations] = useState<any[]>([]);
+  const [isQuotesModalOpen, setIsQuotesModalOpen] = useState(false);
 
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
@@ -64,16 +73,17 @@ export const SalesScreen: React.FC = () => {
       .catch(() => setLogoSrc(null));
   }, []);
 
-  const handlePrintThermal = async () => {
+  const handlePrintThermal = async (widthOverride?: '58mm' | '80mm') => {
     if (!selectedInvoice || isPrintingThermal) return;
+    const width = widthOverride || thermalWidth;
     setIsPrintingThermal(true);
-    showToast(tr("Sending to 80mm thermal printer..."), 'info');
+    showToast(`${tr("Sending to 80mm thermal printer...")} (${width})`, 'info');
 
     try {
-      const res = await appApi.print.printThermalReceipt(isRtl ? {
-        // The legacy PHP receipt cannot receive the app locale. Use the local template in Urdu.
+      const res = await appApi.print.printThermalReceipt({
         invoiceData: {
           language,
+          paperWidth: width,
           invoiceNo: selectedInvoice.invoiceNo,
           date: new Date(selectedInvoice.date).toLocaleDateString('en-PK'),
           time: new Date(selectedInvoice.date).toLocaleTimeString('en-PK'),
@@ -90,14 +100,11 @@ export const SalesScreen: React.FC = () => {
           changeAmount: toMajor(selectedInvoice.changeReturnedMinor ?? 0),
           dueAmount: toMajor(selectedInvoice.balanceMinor),
         },
-      } : {
-        invoiceId: selectedInvoice.id || selectedInvoice.invoiceNo,
-        receiptUrl: `http://localhost/Store/views/admin/sales/invoice_thermal.php?id=${selectedInvoice.id || selectedInvoice.invoiceNo}`,
       });
 
       if (res.ok && res.data?.success) {
         setIsThermalPrinted(true);
-        showToast(tr("80mm Receipt printed successfully!"), 'success');
+        showToast(`${width} ${tr("80mm Receipt printed successfully!")}`, 'success');
         setTimeout(() => setIsThermalPrinted(false), 3000);
       } else {
         const msg = res.data?.error || res.error || tr("Failed to print thermal receipt");
@@ -109,6 +116,74 @@ export const SalesScreen: React.FC = () => {
       setIsPrintingThermal(false);
     }
   };
+
+  const handleExportPdf = async () => {
+    if (!selectedInvoice) return;
+    const resolvedFontUrl = (() => {
+      try { return new URL(jameelFontUrl, window.location.href).href; } catch { return jameelFontUrl; }
+    })();
+    const html = generateInvoicePrintHtml(selectedInvoice, language, resolvedFontUrl, logoSrc);
+    const res = await appApi.erp.exportPdf(html, `ZiaStore_Invoice_${selectedInvoice.invoiceNo}.pdf`);
+    if (res.ok && !res.data?.canceled) {
+      showToast(isRtl ? 'پی ڈی ایف انوائس محفوظ ہو گئی' : `Invoice #${selectedInvoice.invoiceNo} exported to PDF!`, 'success');
+    } else if (!res.ok) {
+      showToast(res.error || 'PDF export failed', 'error');
+    }
+  };
+
+  const handleDuplicateToPos = (inv: Invoice) => {
+    clearCart();
+    for (const item of inv.items || []) {
+      addItem({
+        id: item.productId || Date.now(),
+        sku: (item as any).itemCode || `SKU-${item.productId || 0}`,
+        name: item.description,
+        categoryId: 1,
+        costMinor: item.costMinor || 0,
+        salePriceMinor: item.rateMinor,
+        taxRatePercent: 0,
+        trackStock: true,
+        currentStock: 999,
+        reorderLevel: 5,
+        isActive: true,
+      } as any, item.qty);
+    }
+    showToast(isRtl ? `بل #${inv.invoiceNo} کی اشیاء پی او ایس کارٹ میں شامل ہو گئیں` : `Invoice #${inv.invoiceNo} items duplicated into POS Cart!`, 'success');
+  };
+
+  const handleSaveMeta = async () => {
+    if (!selectedInvoice?.id) return;
+    const res = await appApi.erp.updateInvoiceMeta(selectedInvoice.id, {
+      customerName: editCustomerName,
+      notes: editNotes,
+    });
+    if (res.ok) {
+      showToast(isRtl ? 'انوائس کی تفصیلات اپڈیٹ ہو گئیں' : 'Invoice details updated', 'success');
+      setSelectedInvoice({ ...selectedInvoice, customerName: editCustomerName, notes: editNotes });
+      setIsEditMetaOpen(false);
+      loadInvoices();
+    } else {
+      showToast(res.error || 'Failed to update invoice', 'error');
+    }
+  };
+
+  const openQuotations = async () => {
+    setIsQuotesModalOpen(true);
+    const qApi = (window as any).api?.quotations;
+    if (qApi?.getAll) {
+      const res = await qApi.getAll();
+      if (res.ok && Array.isArray(res.data)) setQuotations(res.data);
+    }
+  };
+
+  useEffect(() => {
+    if (isReceiptModalOpen && selectedInvoice?.id) {
+      appApi.erp.getInvoicePaymentHistory(selectedInvoice.id).then((res) => {
+        if (res.ok && Array.isArray(res.data)) setPaymentHistory(res.data);
+        else setPaymentHistory([]);
+      }).catch(() => setPaymentHistory([]));
+    }
+  }, [isReceiptModalOpen, selectedInvoice]);
 
   /**
    * Prints ONLY the invoice content in a dedicated popup window.
@@ -167,7 +242,11 @@ export const SalesScreen: React.FC = () => {
   // Filtered invoices
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
-      if (statusFilter !== 'all' && inv.status !== statusFilter) return false;
+      if (statusFilter === 'credit') {
+        if (inv.status !== 'completed' || (inv.balanceMinor || 0) <= 0) return false;
+      } else if (statusFilter !== 'all' && inv.status !== statusFilter) {
+        return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchesNo = String(inv.invoiceNo).includes(q);
@@ -288,6 +367,12 @@ export const SalesScreen: React.FC = () => {
               {tr("Completed")} <bdi dir="ltr">({salesMetrics.completedCount})</bdi>
             </button>
             <button
+              onClick={() => setStatusFilter('credit')}
+              className={`px-3 py-1 rounded-md transition ${statusFilter === 'credit' ? 'bg-white dark:bg-slate-700 text-amber-700 dark:text-amber-300 shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}
+            >
+              {isRtl ? 'ادھار بل' : 'Credit'} <bdi dir="ltr">({invoices.filter(i => i.status === 'completed' && (i.balanceMinor || 0) > 0).length})</bdi>
+            </button>
+            <button
               onClick={() => setStatusFilter('void')}
               className={`px-3 py-1 rounded-md transition ${statusFilter === 'void' ? 'bg-white dark:bg-slate-700 text-red-700 dark:text-red-300 shadow-2xs font-bold' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}`}
             >
@@ -296,13 +381,23 @@ export const SalesScreen: React.FC = () => {
           </div>
         </div>
 
-        <button
-          onClick={loadInvoices}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg transition border border-slate-200 dark:border-slate-700"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>{tr("Refresh List")}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={openQuotations}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold rounded-lg transition border border-indigo-200 dark:border-indigo-800 cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>{isRtl ? 'کوٹیشنز' : 'Quotations'}</span>
+          </button>
+          <button
+            onClick={loadInvoices}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg transition border border-slate-200 dark:border-slate-700"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>{tr("Refresh List")}</span>
+          </button>
+        </div>
       </div>
 
       {/* 3. INVOICES DATA TABLE */}
@@ -782,7 +877,83 @@ export const SalesScreen: React.FC = () => {
               >
                 {tr("Close")}
               </button>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <select
+                  value={thermalWidth}
+                  onChange={(e) => setThermalWidth(e.target.value as '58mm' | '80mm')}
+                  style={{
+                    padding: '7px 10px',
+                    background: '#1e293b',
+                    border: '1px solid rgba(255,255,255,0.15)',
+                    borderRadius: 10,
+                    color: '#e2e8f0',
+                    fontSize: 11,
+                    fontWeight: 700,
+                  }}
+                >
+                  <option value="80mm">80mm Thermal</option>
+                  <option value="58mm">58mm Thermal</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditCustomerName(selectedInvoice.customerName || '');
+                    setEditNotes(selectedInvoice.notes || '');
+                    setIsEditMetaOpen(true);
+                  }}
+                  style={{
+                    padding: '8px 12px',
+                    background: 'rgba(255,255,255,0.07)',
+                    border: '1px solid rgba(255,255,255,0.15)',
+                    borderRadius: 10,
+                    color: '#cbd5e1',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {isRtl ? 'ترمیم' : 'Edit'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDuplicateToPos(selectedInvoice)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '8px 12px',
+                    background: 'rgba(59,130,246,0.16)',
+                    border: '1px solid rgba(59,130,246,0.35)',
+                    borderRadius: 10,
+                    color: '#93c5fd',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Copy style={{ width: 13, height: 13 }} />
+                  <span>{isRtl ? 'نقل (POS)' : 'Duplicate'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportPdf}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: '8px 12px',
+                    background: 'rgba(245,158,11,0.16)',
+                    border: '1px solid rgba(245,158,11,0.35)',
+                    borderRadius: 10,
+                    color: '#fcd34d',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <FileText style={{ width: 13, height: 13 }} />
+                  <span>{isRtl ? 'PDF محفوظ' : 'Export PDF'}</span>
+                </button>
                 <button
                   type="button"
                   onClick={handleNormalPrint}
@@ -790,7 +961,7 @@ export const SalesScreen: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     gap: 6,
-                    padding: '8px 14px',
+                    padding: '8px 12px',
                     background: 'rgba(255,255,255,0.07)',
                     border: '1px solid rgba(255,255,255,0.15)',
                     borderRadius: 10,
@@ -800,8 +971,6 @@ export const SalesScreen: React.FC = () => {
                     cursor: 'pointer',
                     transition: 'all 0.15s',
                   }}
-                  onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.12)')}
-                  onMouseLeave={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.07)')}
                   title={tr("Open standard Windows print dialog for A4/Letter")}
                 >
                   <Printer style={{ width: 13, height: 13 }} />
@@ -809,13 +978,13 @@ export const SalesScreen: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={handlePrintThermal}
+                  onClick={() => handlePrintThermal(thermalWidth)}
                   disabled={isPrintingThermal}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: 6,
-                    padding: '8px 18px',
+                    padding: '8px 16px',
                     background: isThermalPrinted
                       ? 'linear-gradient(135deg,#065f46,#047857)'
                       : isPrintingThermal
@@ -839,11 +1008,22 @@ export const SalesScreen: React.FC = () => {
                     <Printer style={{ width: 14, height: 14 }} />
                   )}
                   <span>
-                    {isPrintingThermal ? tr('Printing...') : isThermalPrinted ? tr('Printed ✓') : tr('Print Thermal')}
+                    {isPrintingThermal ? tr('Printing...') : isThermalPrinted ? tr('Printed ✓') : `${tr('Print Thermal')} (${thermalWidth})`}
                   </span>
                 </button>
               </div>
             </div>
+
+            {paymentHistory.length > 0 && (
+              <div style={{ padding: '8px 20px', background: '#0b1120', borderTop: '1px solid rgba(255,255,255,0.06)', color: '#cbd5e1', fontSize: 11 }}>
+                <strong style={{ color: '#34d399' }}>{isRtl ? 'ادائیگی کی تاریخ:' : 'Payment History:'}</strong>{' '}
+                {paymentHistory.map((p: any, i: number) => (
+                  <span key={p.id || i} style={{ marginInlineEnd: 12 }}>
+                    {String(p.method || 'cash').toUpperCase()} {formatMoney(p.amount_minor || 0)}
+                  </span>
+                ))}
+              </div>
+            )}
 
           </div>
         </div>
@@ -901,6 +1081,90 @@ export const SalesScreen: React.FC = () => {
                   {tr("Confirm Void")}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: EDIT INVOICE META */}
+      {isEditMetaOpen && selectedInvoice && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 dark:border-slate-700">
+            <div className="bg-slate-900 px-5 py-3.5 text-white flex items-center justify-between">
+              <h3 className="text-sm font-bold">{isRtl ? 'انوائس میں ترمیم' : `Edit Invoice #${selectedInvoice.invoiceNo}`}</h3>
+              <button onClick={() => setIsEditMetaOpen(false)} className="p-1 hover:bg-white/20 rounded-full"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="p-5 space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">{isRtl ? 'گاہک کا نام' : 'Customer Name'}</label>
+                <input
+                  value={editCustomerName}
+                  onChange={(e) => setEditCustomerName(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">{isRtl ? 'نوٹس' : 'Invoice Notes'}</label>
+                <textarea
+                  rows={3}
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button onClick={() => setIsEditMetaOpen(false)} className="px-4 py-1.5 rounded-lg border text-xs font-semibold">{tr("Cancel")}</button>
+                <button onClick={handleSaveMeta} className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">{isRtl ? 'محفوظ کریں' : 'Save Changes'}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: QUOTATIONS REGISTRY */}
+      {isQuotesModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 dark:border-slate-700">
+            <div className="bg-indigo-900 px-5 py-3.5 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-indigo-300" />
+                <h3 className="text-sm font-bold">{isRtl ? 'کوٹیشنز اور تخمینے' : 'Quotations & Estimates'}</h3>
+              </div>
+              <button onClick={() => setIsQuotesModalOpen(false)} className="p-1 hover:bg-white/20 rounded-full"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="p-5 max-h-[65vh] overflow-y-auto space-y-2">
+              {quotations.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-400">
+                  {isRtl ? 'ابھی کوئی کوٹیشن محفوظ نہیں ہے' : 'No quotations found yet. Create quotations from POS or Quotes API.'}
+                </div>
+              ) : (
+                quotations.map((q: any) => (
+                  <div key={q.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                    <div>
+                      <div className="font-bold text-slate-900 dark:text-white">{q.quote_no} — {q.customer_name}</div>
+                      <div className="text-[11px] text-slate-500">{q.date} • Status: {q.status}</div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono font-bold text-emerald-600">{formatMoney(q.grand_total_minor || 0)}</span>
+                      {q.status !== 'converted' && (
+                        <button
+                          onClick={async () => {
+                            const res = await (window as any).api?.quotations?.convert?.(q.id);
+                            if (res?.ok) {
+                              showToast(isRtl ? 'کوٹیشن انوائس میں تبدیل ہو گئی' : 'Quotation converted to Invoice!', 'success');
+                              openQuotations();
+                              loadInvoices();
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded bg-emerald-600 text-white text-[11px] font-bold"
+                        >
+                          {isRtl ? 'بل بنائیں' : 'Convert to Invoice'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
