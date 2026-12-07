@@ -329,7 +329,8 @@ export const AppShell: React.FC<AppShellProps> = ({
   // ── Top Quick-Access Horizontal Nav Items ────────────────────────────────
   const topNavItems = [
     { id: 'dashboard', label: 'Dashboard', labelUr: 'ڈیش بورڈ', icon: LayoutDashboard, color: 'text-emerald-600' },
-    { id: 'sales', label: 'POS & Sales', labelUr: 'پی او ایس', icon: TrendingUp, color: 'text-rose-600' },
+    { id: 'sales', label: 'POS', labelUr: 'پی او ایس', icon: ShoppingCart, color: 'text-rose-600' },
+    { id: 'invoices', label: 'Invoices', labelUr: 'انوائسز', icon: Receipt, color: 'text-amber-500' },
     { id: 'stock', label: 'Inventory', labelUr: 'اسٹاک', icon: Store, color: 'text-blue-600' },
     { id: 'purchase', label: 'Purchases', labelUr: 'خریداری', icon: Layers, color: 'text-indigo-700' },
     { id: 'accounts', label: 'Accounting', labelUr: 'کھاتے', icon: BookOpen, color: 'text-blue-700' },
@@ -362,8 +363,8 @@ export const AppShell: React.FC<AppShellProps> = ({
       defaultSubMode: 'pos',
       children: [
         { id: 'sub-pos', nav: 'sales', subMode: 'pos', label: 'POS Terminal', labelUr: 'پی او ایس ٹرمینل', icon: ShoppingCart, shortcut: 'F1' },
-        { id: 'sub-invoices', nav: 'sales', subMode: 'history', label: 'Invoices & Quotations', labelUr: 'انوائسز اور کوٹیشن', icon: Receipt },
-        { id: 'sub-returns', nav: 'sales', subMode: 'history', label: 'Returns & Exchanges', labelUr: 'واپسی اور تبدیلی', icon: RotateCcw },
+        { id: 'sub-invoices', nav: 'invoices', label: 'Invoices & Quotations', labelUr: 'انوائسز اور کوٹیشن', icon: Receipt },
+        { id: 'sub-sales-hist', nav: 'sales', subMode: 'history', label: 'Sales History & Returns', labelUr: 'فروخت کی تاریخ اور واپسی', icon: RotateCcw },
         { id: 'sub-print', nav: 'print', label: 'Print & Thermal Hub', labelUr: 'پرنٹ مینیجر', icon: Printer },
       ],
     },

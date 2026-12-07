@@ -1142,7 +1142,7 @@ export const PosScreen: React.FC = () => {
                 className="flex-1 h-8 px-2 rounded border border-[#CBD5E1] dark:border-slate-600 bg-[#1D6CE0] text-white font-bold text-xs focus:outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer"
               >
                 <option value={1} className="bg-white text-slate-900">
-                  {label("CASH SALE", "نقد فروخت")}
+                  {copy("CASH SALE", "نقد فروخت")}
                 </option>
                 {customers
                   .filter((c) => c.id !== 1)

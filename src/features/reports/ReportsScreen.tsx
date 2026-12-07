@@ -604,9 +604,11 @@ export const ReportsScreen: React.FC = () => {
                     const padY = 14;
                     const innerW = W - padX * 2;
                     const innerH = H - padY * 2;
+                    const safeMax = Math.max(1, analytics.maxTrendVal || 1);
                     const coords = pts.map((pt, i) => {
                       const x = padX + (pts.length > 1 ? (i / (pts.length - 1)) * innerW : innerW / 2);
-                      const y = padY + innerH - (pt.val / analytics.maxTrendVal) * innerH;
+                      const val = Number.isFinite(pt.val) ? pt.val : 0;
+                      const y = padY + innerH - (val / safeMax) * innerH;
                       return { x, y, pt };
                     });
                     const lineD = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
@@ -933,7 +935,7 @@ export const ReportsScreen: React.FC = () => {
               <div>
                 <label className="block text-[10px] font-bold text-slate-500 uppercase mb-0.5">{tr("Date Range")}</label>
                 <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border">
-                  {(['today', 'yesterday', 'week', 'month'] as const).map((p) => (
+                  {(['today', 'yesterday', 'week', 'month', 'year'] as const).map((p) => (
                     <button
                       key={p}
                       onClick={() => setDatePreset(p)}
@@ -941,28 +943,43 @@ export const ReportsScreen: React.FC = () => {
                         datePreset === p ? 'bg-white text-indigo-700 shadow-2xs font-bold' : 'text-slate-600'
                       }`}
                     >
-                      {tr(p)}
+                      {p === 'year' ? (isRtl ? 'سالانہ' : 'Annual') : tr(p)}
                     </button>
                   ))}
                 </div>
               </div>
             </div>
 
-            {/* Action buttons (CSV, Print) */}
+            {/* Action buttons (PDF, CSV/Excel, Print) */}
             <div className="flex items-center gap-2">
               <button
+                onClick={async () => {
+                  const now = new Date().toISOString().slice(0, 10);
+                  const rowsHtml = invoices.slice(0, 150).map((i) =>
+                    `<tr><td>#${i.invoiceNo}</td><td>${new Date(i.date).toLocaleDateString('en-PK')}</td><td>${i.customerName || 'CASH'}</td><td style="text-align:right">Rs ${toMajor(i.grandTotalMinor).toLocaleString('en-PK')}</td><td>${i.paymentType}</td><td>${i.status}</td></tr>`
+                  ).join('');
+                  const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:Segoe UI,Arial,sans-serif;padding:24px;color:#0f172a}h1{margin:0 0 4px;font-size:20px}p{margin:0 0 16px;color:#475569;font-size:12px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}th{background:#f1f5f9}</style></head><body><h1>ZIA STORE MALAKAND — ${reportType.toUpperCase()} REPORT (${datePreset.toUpperCase()})</h1><p>Generated: ${now} • Total Sales: Rs ${toMajor(analytics.totalSalesMinor).toLocaleString('en-PK')} • Gross Profit: Rs ${toMajor(analytics.totalProfitMinor).toLocaleString('en-PK')}</p><table><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th style="text-align:right">Total</th><th>Payment</th><th>Status</th></tr></thead><tbody>${rowsHtml}</tbody></table></body></html>`;
+                  const res = await appApi.erp.exportPdf(html, `ZiaStore_${reportType}_${datePreset}_${now}.pdf`);
+                  if (res.ok && !res.data?.canceled) showToast(isRtl ? 'پی ڈی ایف رپورٹ محفوظ ہو گئی' : 'PDF Report exported successfully!', 'success');
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold rounded-lg shadow-sm transition cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{isRtl ? 'PDF محفوظ کریں' : 'Export PDF'}</span>
+              </button>
+              <button
                 onClick={handlePrint}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>{tr("Print / PDF")}</span>
               </button>
               <button
                 onClick={handleExportCSV}
-                className="flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition"
+                className="flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>{tr("Export CSV")}</span>
+                <span>{isRtl ? 'Excel / CSV' : 'Export Excel / CSV'}</span>
               </button>
             </div>
           </div>

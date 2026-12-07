@@ -293,7 +293,7 @@ export const DashboardScreen: React.FC<DashboardProps> = ({ onNavigate }) => {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         {[
           { label: ur ? 'پی او ایس بلنگ' : 'POS Billing', icon: ShoppingCart, color: 'from-emerald-500 to-teal-600', onClick: () => onNavigate?.('sales', 'pos') },
-          { label: ur ? 'انوائسز اور کوٹیشن' : 'Invoices & Quotes', icon: Receipt, color: 'from-blue-500 to-indigo-600', onClick: () => onNavigate?.('sales', 'history') },
+          { label: ur ? 'انوائسز اور کوٹیشن' : 'Invoices & Quotes', icon: Receipt, color: 'from-blue-500 to-indigo-600', onClick: () => onNavigate?.('invoices') },
           { label: ur ? 'اسٹاک اور بارکوڈ' : 'Inventory', icon: Layers, color: 'from-rose-500 to-pink-600', onClick: () => onNavigate?.('stock') },
           { label: ur ? 'مارٹ مینجمنٹ' : 'Mart Hub', icon: Building2, color: 'from-amber-500 to-orange-600', onClick: () => onNavigate?.('mart') },
           { label: ur ? 'کیش کلوزنگ' : 'Cash Closing', icon: Wallet, color: 'from-cyan-500 to-sky-600', onClick: () => onNavigate?.('register') },
@@ -465,7 +465,7 @@ export const DashboardScreen: React.FC<DashboardProps> = ({ onNavigate }) => {
             </h2>
             <button
               type="button"
-              onClick={() => onNavigate?.('sales', 'history')}
+              onClick={() => onNavigate?.('invoices')}
               className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
             >
               {ur ? 'تمام انوائسز' : 'View All Invoices'}

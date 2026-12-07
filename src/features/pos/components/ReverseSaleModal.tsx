@@ -18,6 +18,7 @@ import { soundPack } from '../../../shared/lib/soundPack';
 import { ManagerPinModal } from './ManagerPinModal';
 import { posAutomation } from '../../../shared/lib/posAutomation';
 import { appApi } from '../../../shared/api';
+import { usePosStore } from '../posStore';
 
 interface ReverseSaleModalProps {
   isOpen: boolean;
@@ -45,7 +46,7 @@ export const ReverseSaleModal: React.FC<ReverseSaleModalProps> = ({ isOpen, onCl
 
   // Return items
   const [returnItems, setReturnItems] = useState<ReturnLineItem[]>([]);
-  const [refundMethod, setRefundMethod] = useState<'cash' | 'credit' | 'bank'>('cash');
+  const [refundMethod, setRefundMethod] = useState<'cash' | 'credit' | 'bank' | 'exchange'>('cash');
   const [reason, setReason] = useState('Customer changed mind');
   const [notes, setNotes] = useState('');
 
@@ -147,13 +148,20 @@ export const ReverseSaleModal: React.FC<ReverseSaleModalProps> = ({ isOpen, onCl
         await appApi.cashBook
           .add('out', 'Sales Return', totalRefundMinor, `Return Invoice #${loadedInvoice?.invoiceNo || 'Manual'}: ${reason}`)
           .catch(() => {});
+      } else if (refundMethod === 'exchange' && totalRefundMinor > 0) {
+        usePosStore.getState().setDiscountAmount(totalRefundMinor);
       }
 
       soundPack.playPaymentSuccess();
       posAutomation.kickDrawer();
 
       showToast(
-        copy(`Return recorded. Refund: Rs ${formatMoney(totalRefundMinor)} via ${refundMethod.toUpperCase()}`, `واپسی درج ہو گئی۔ رقم: Rs ${formatMoney(totalRefundMinor)}، طریقہ: ${refundMethod === 'cash' ? 'نقد' : refundMethod === 'credit' ? 'کسٹمر کا کھاتہ' : 'بینک'}۔`),
+        refundMethod === 'exchange'
+          ? copy(
+              `Exchange credit Rs ${formatMoney(totalRefundMinor)} applied to active POS cart! Scan replacement items now.`,
+              `تبدیلی کا کریڈٹ Rs ${formatMoney(totalRefundMinor)} موجودہ پی او ایس کارٹ میں شامل ہو گیا! اب متبادل اشیاء اسکین کریں۔`
+            )
+          : copy(`Return recorded. Refund: Rs ${formatMoney(totalRefundMinor)} via ${refundMethod.toUpperCase()}`, `واپسی درج ہو گئی۔ رقم: Rs ${formatMoney(totalRefundMinor)}، طریقہ: ${refundMethod === 'cash' ? 'نقد' : refundMethod === 'credit' ? 'کسٹمر کا کھاتہ' : 'بینک'}۔`),
         'success'
       );
 
@@ -359,6 +367,7 @@ export const ReverseSaleModal: React.FC<ReverseSaleModalProps> = ({ isOpen, onCl
                   className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold bg-white focus:outline-none"
                 >
                   <option value="cash">{copy("Cash Refund", "نقد واپسی")}</option>
+                  <option value="exchange">{copy("Exchange (Credit to Active POS Cart)", "تبدیلی (نئے بل میں کریڈٹ)")}</option>
                   <option value="credit">{copy("Credit to Customer Ledger", "کسٹمر کے کھاتے میں واپسی")}</option>
                   <option value="bank">{copy("Bank / Online Refund", "بینک / آن لائن واپسی")}</option>
                 </select>

@@ -24,6 +24,7 @@ import { BarcodeStudioScreen } from './features/barcodes/BarcodeStudioScreen';
 import { DailyRatesScreen } from './features/rates/DailyRatesScreen';
 import { DashboardScreen } from './features/dashboard/DashboardScreen';
 import { MartManagementScreen } from './features/mart/MartManagementScreen';
+import { InvoicesScreen } from './features/invoices/InvoicesScreen';
 import { ToastProvider, useToast } from './shared/ui/Toast';
 import { ErrorBoundary } from './shared/ui/ErrorBoundary';
 import { useKeyboardShortcuts } from './shared/hooks/useKeyboardShortcuts';
@@ -43,18 +44,20 @@ const useBoot = () => {
 
   useEffect(() => {
     let cancelled = false;
-    let finishTimer: ReturnType<typeof setTimeout> | undefined;
+    const timers: ReturnType<typeof setTimeout>[] = [];
     setError('');
     setProgress(0);
     loadBootUsers(() => appApi.auth.getLoginUsers())
       .then((actualUsers) => {
         if (cancelled) return;
         setUsers(actualUsers);
-        setProgress(100);
-        finishTimer = setTimeout(() => { if (!cancelled) setReady(true); }, 350);
+        setProgress(45);
+        timers.push(setTimeout(() => { if (!cancelled) setProgress(80); }, 280));
+        timers.push(setTimeout(() => { if (!cancelled) setProgress(100); }, 620));
+        timers.push(setTimeout(() => { if (!cancelled) setReady(true); }, 1050));
       })
       .catch((cause) => { if (!cancelled) setError(cause instanceof Error ? cause.message : 'Unable to start the store'); });
-    return () => { cancelled = true; if (finishTimer) clearTimeout(finishTimer); };
+    return () => { cancelled = true; timers.forEach(clearTimeout); };
   }, [attempt]);
 
   return { ready, progress, users, error, retry: () => setAttempt(a => a + 1) };
@@ -352,6 +355,15 @@ const AppContent: React.FC<{ users: UserTile[] }> = ({ users }) => {
         <div className="flex-1 flex flex-col overflow-hidden min-h-0">
           {salesViewMode === 'pos' ? <PosScreen /> : <SalesScreen />}
         </div>
+      )}
+      {activeNav === 'invoices' && (
+        <InvoicesScreen
+          onNavigate={(nav, subMode) => {
+            setActiveNav(nav);
+            setActiveRail(nav);
+            if (nav === 'sales') setSalesViewMode(subMode || 'pos');
+          }}
+        />
       )}
       {activeNav === 'mart' && (
         <MartManagementScreen

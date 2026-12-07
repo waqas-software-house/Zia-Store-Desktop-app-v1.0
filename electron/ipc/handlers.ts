@@ -1994,7 +1994,7 @@ export function registerIpcHandlers() {
     `).get() as any;
 
     const payables = db.prepare(`
-      SELECT COALESCE(SUM(current_balance_minor), 0) AS total FROM suppliers WHERE is_active = 1 AND current_balance_minor > 0
+      SELECT COALESCE(SUM(balance_minor), 0) AS total FROM suppliers WHERE deleted_at IS NULL AND balance_minor > 0
     `).get() as any;
 
     const trend14 = db.prepare(`
