@@ -234,7 +234,7 @@ function createWindow() {
       sandbox: false,
     },
     show: false,
-    backgroundColor: '#F3F6FB',
+    backgroundColor: '#04070f',
     autoHideMenuBar: true,
   });
 
@@ -317,8 +317,27 @@ function createWindow() {
       log.warn(`[Renderer Console] ${message} (${sourceId}:${line})`);
     }
   });
+  // Load URL or File with automatic IPv4 retry & built dist/index.html fallback (prevents blank white screen)
+  const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+  const distIndexPath = path.join(__dirname, '../dist/index.html');
+  let devRetries = 0;
+
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
     log.error(`[Renderer] Failed to load ${validatedURL}: ${errorDescription} (${errorCode})`);
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (devServerUrl && devRetries < 3) {
+      devRetries += 1;
+      const ipv4Url = devServerUrl.replace('://localhost', '://127.0.0.1');
+      log.info(`[Renderer] Retrying dev server (${devRetries}/3): ${ipv4Url}`);
+      setTimeout(() => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.loadURL(ipv4Url).catch(() => {});
+        }
+      }, 800);
+    } else if (fs.existsSync(distIndexPath) && validatedURL.startsWith('http')) {
+      log.warn(`[Renderer] Dev server unreachable; falling back to local bundle: ${distIndexPath}`);
+      mainWindow.loadFile(distIndexPath).catch(() => {});
+    }
   });
 
   // Block external navigation & window opening
@@ -329,16 +348,16 @@ function createWindow() {
 
   mainWindow.webContents.on('will-navigate', (event, navigationUrl) => {
     const parsedUrl = new URL(navigationUrl);
-    if (parsedUrl.origin !== 'http://localhost:5173' && parsedUrl.protocol !== 'file:') {
+    const allowedOrigins = new Set(['http://localhost:5173', 'http://127.0.0.1:5173']);
+    if (!allowedOrigins.has(parsedUrl.origin) && parsedUrl.protocol !== 'file:') {
       event.preventDefault();
     }
   });
 
-  // Load URL or File
-  const devServerUrl = process.env.VITE_DEV_SERVER_URL;
   if (devServerUrl) {
-    mainWindow.loadURL(devServerUrl);
+    const targetUrl = devServerUrl.replace('://localhost', '://127.0.0.1');
+    mainWindow.loadURL(targetUrl);
   } else {
-    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
+    mainWindow.loadFile(distIndexPath);
   }
 }
